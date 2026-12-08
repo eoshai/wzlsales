@@ -5,6 +5,7 @@ const {
   SlashCommandBuilder,
   PermissionFlagsBits,
   ChannelType,
+  OverwriteType,
   AttachmentBuilder,
   InteractionContextType,
   Events,
@@ -635,7 +636,7 @@ async function concluirEntrega(guild, usuario, reg) {
 async function avisarFalhaEntrega(reg, motivo) {
   const canal = await buscarCanal(reg.canalId);
   if (!canal) return;
-  await canal.permissionOverwrites.edit(reg.userId, { SendMessages: true }).catch(() => {});
+  await canal.permissionOverwrites.edit(reg.userId, { SendMessages: true }, { type: OverwriteType.Member }).catch(() => {});
 
   await canal.send(telas.falhaEntrega(reg, motivo)).catch(() => {});
 }
@@ -714,9 +715,11 @@ async function abrirCanalVenda(interaction) {
     parent: categoria.id,
     topic:  TX.carrinho.topico(user.username, user.id),
     permissionOverwrites: [
-      { id: guild.roles.everyone.id, deny: ['ViewChannel'] },
-      { id: user.id,     allow: ['ViewChannel', 'ReadMessageHistory'], deny: ['SendMessages'] },
-      { id: bot.user.id, allow: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ReadMessageHistory', 'ManageChannels'] },
+      // O tipo vai explícito: com o cache de membros enxuto, o discord.js não
+      // consegue deduzir sozinho se o ID é de membro ou de cargo.
+      { id: guild.roles.everyone.id, type: OverwriteType.Role, deny: ['ViewChannel'] },
+      { id: user.id,     type: OverwriteType.Member, allow: ['ViewChannel', 'ReadMessageHistory'], deny: ['SendMessages'] },
+      { id: bot.user.id, type: OverwriteType.Member, allow: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ReadMessageHistory', 'ManageChannels'] },
     ],
   });
 
