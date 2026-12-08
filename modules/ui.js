@@ -28,7 +28,27 @@ const RAIZ = path.join(__dirname, '..');
 const EFEMERO = MessageFlags.Ephemeral;
 
 // ─── Formatação ────────────────────────────────────────────────────────────
-const reais     = v => `R$ ${v.toFixed(2).replace('.', ',')}`;
+const reais     = v => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/**
+ * Lê um valor em reais digitado pelo admin: "49,99", "49.99", "R$ 1.234,56", "1,234.56", "50".
+ * Retorna o número (ex.: 49.99) ou null se o texto não for um valor válido.
+ */
+function lerReais(texto) {
+  let t = String(texto ?? '').replace(/r\$|\s/gi, '');
+  if (!/^\d[\d.,]*$/.test(t)) return null;
+  const ultimo = Math.max(t.lastIndexOf(','), t.lastIndexOf('.'));
+  const decimais = ultimo >= 0 ? t.length - ultimo - 1 : 0;
+  // Um único separador seguido de exatamente 3 dígitos é de milhar ("1.500" = 1500)
+  const umSeparador = (t.match(/[.,]/g) || []).length === 1;
+  if (ultimo >= 0 && !(umSeparador && decimais === 3) && decimais <= 2) {
+    t = t.slice(0, ultimo).replace(/[.,]/g, '') + '.' + t.slice(ultimo + 1);
+  } else {
+    t = t.replace(/[.,]/g, '');
+  }
+  const v = Number(t);
+  return Number.isFinite(v) && v >= 0.01 ? Math.round(v * 100) / 100 : null;
+}
 const tipoLabel = t => ({ anexo: 'Arquivo', cargo: 'Cargo' }[t] || t);
 
 // ─── Embeds clássicos (staff, comandos de admin e telas ainda não migradas) ─
@@ -186,6 +206,7 @@ function validarLimites(payload) {
 }
 
 module.exports = {
+  lerReais,
   EFEMERO,
   reais,
   tipoLabel,

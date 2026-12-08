@@ -16,7 +16,7 @@ const path  = require('path');
 const axios = require('axios');
 
 const { ID } = require('./ids');
-const { EFEMERO, reais, tipoLabel, embed, ehV2 } = require('./ui');
+const { EFEMERO, reais, lerReais, tipoLabel, embed, ehV2 } = require('./ui');
 const telas = require('./telas');
 const TX = require('../shared/textos');
 const { EMOJIS, RESERVA } = require('../shared/theme');
@@ -1057,6 +1057,8 @@ function embedComissoes(titulo, lista, mostrarComprador) {
     .setFooter({ text: 'Mostrando as últimas 10 comissões' });
 }
 
+const VALOR_INVALIDO = 'Valor inválido. Use o formato **49,99** (ou 49.99).';
+
 const COMANDOS = [
   comando(new SlashCommandBuilder()
     .setName('setup_vendas')
@@ -1070,7 +1072,7 @@ const COMANDOS = [
     .setName('addproduto')
     .setDescription('Adiciona um produto à loja (Admin)')
     .addStringOption(o => o.setName('nome').setDescription('Nome do produto').setRequired(true).setMaxLength(100))
-    .addNumberOption(o => o.setName('valor').setDescription('Valor em R$').setRequired(true).setMinValue(0.01))
+    .addStringOption(o => o.setName('valor').setDescription('Valor em R$ (ex.: 49,99)').setRequired(true).setMaxLength(20))
     .addStringOption(o => o.setName('tipo').setDescription('Tipo de entrega').setRequired(true)
       .addChoices({ name: 'Arquivo (anexo)', value: 'anexo' }, { name: 'Cargo', value: 'cargo' }))
     .addAttachmentOption(o => o.setName('arquivo').setDescription('Arquivo do produto (tipo Arquivo)'))
@@ -1084,10 +1086,12 @@ const COMANDOS = [
     const arquivo = interaction.options.getAttachment('arquivo');
     const cargo   = interaction.options.getRole('cargo');
     const imagem  = interaction.options.getAttachment('imagem');
+    const valor   = lerReais(interaction.options.getString('valor'));
+    if (!valor) return responder(interaction, VALOR_INVALIDO);
     if (imagem && !ehImagem(imagem)) return responder(interaction, 'A opção **imagem** precisa ser um PNG, JPG, GIF ou WEBP.');
 
     const produto = {
-      id: proximoIdProduto(), nome, valor: interaction.options.getNumber('valor'), tipo,
+      id: proximoIdProduto(), nome, valor, tipo,
       conteudo: null, pendente: true, ...parseEmoji(interaction.options.getString('emoji')),
       descricao: interaction.options.getString('descricao') ?? null, imagem: null,
     };
@@ -1147,7 +1151,7 @@ const COMANDOS = [
     .setDescription('Edita um produto existente (Admin)')
     .addIntegerOption(o => o.setName('id').setDescription('ID do produto').setRequired(true))
     .addStringOption(o => o.setName('nome').setDescription('Novo nome').setMaxLength(100))
-    .addNumberOption(o => o.setName('valor').setDescription('Novo valor').setMinValue(0.01))
+    .addStringOption(o => o.setName('valor').setDescription('Novo valor em R$ (ex.: 49,99)').setMaxLength(20))
     .addAttachmentOption(o => o.setName('arquivo').setDescription('Novo arquivo (tipo Arquivo)'))
     .addRoleOption(o => o.setName('cargo').setDescription('Novo cargo (tipo Cargo)'))
     .addStringOption(o => o.setName('conteudo').setDescription('URL do arquivo ou ID do cargo'))
@@ -1161,7 +1165,9 @@ const COMANDOS = [
     if (!produto) return responder(interaction, `ID \`${id}\` não encontrado.`);
 
     const nome      = interaction.options.getString('nome');
-    const valor     = interaction.options.getNumber('valor');
+    const textoValor = interaction.options.getString('valor');
+    const valor     = textoValor === null ? null : lerReais(textoValor);
+    if (textoValor !== null && !valor) return responder(interaction, VALOR_INVALIDO);
     const arquivo   = interaction.options.getAttachment('arquivo');
     const cargo     = interaction.options.getRole('cargo');
     const conteudo  = interaction.options.getString('conteudo');
