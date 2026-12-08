@@ -1,0 +1,10 @@
+# Texto sempre com quebra de linha LF no repositório (evita diffs falsos
+# entre Windows e o servidor Linux).
+* text=auto eol=lf
+
+# Arquivos binários: nunca converter.
+*.rbxm   binary
+*.rbxmx  binary
+*.png    binary
+*.jpg    binary
+*.zip    binary
