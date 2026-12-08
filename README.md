@@ -5,10 +5,10 @@ Bot de loja para Discord com pagamento por **Pix (Mercado Pago)** e **entrega au
 ## Funcionalidades
 
 - **Painel da loja** com banner e os botões **Comprar agora**, **Termos** e **Suporte**.
-- **Carrinho privado** por cliente: um canal só dele, que se apaga sozinho no fim da compra.
+- **Carrinho privado** por cliente: um canal só dele, que se apaga sozinho no fim da compra ou após 15 min sem uso (com aviso antes).
 - **Pix automático**: QR Code, botão **Copiar código** (fácil de usar no celular) e confirmação sem precisar clicar em nada.
 - **Entrega automática** de arquivo (ex.: `.rbxm`) ou de cargo, com **comprovante na DM**.
-- **Descontos**: cargo Premium, cupons e códigos de staff, que se somam até um teto.
+- **Descontos**: cargo Server Booster, cupons e códigos de staff, que se somam até um teto.
 - **Comissão** para a staff que indicou a venda (por código).
 - **Avaliação** pela DM: nota de 1 a 5 e comentário por formulário, publicada no canal de avaliações.
 - **Anúncio público** de cada venda e **log privado** completo para a staff.
@@ -77,12 +77,13 @@ Toda a configuração fica em três arquivos da pasta `shared/`:
 | `CARGO_CLIENTE_ID` | Cargo dado a quem compra |
 | `CARGO_NOTIFICACAO_ID` | Cargo marcado no anúncio de cada venda |
 | `CARGO_SUPORTE_ID` | Cargo chamado quando uma entrega falha |
-| `CARGO_DESCONTO_ID` / `CARGO_DESCONTO_PERCENT` | Cargo Premium e o desconto dele |
+| `CARGO_DESCONTO_ID` / `CARGO_DESCONTO_PERCENT` | Cargo Server Booster e o desconto dele |
 | `CARGO_DARP_ID` | Cargo que pode usar o `/darp` |
 | `CARGOS_COMISSAO` | Cargo → % de comissão |
 | `DESCONTO_CODIGO_COMISSAO` | Desconto padrão de um código de staff |
 | `DESCONTO_MAXIMO_PERCENT` | Teto da soma dos descontos |
 | `PIX_EXPIRACAO_SEG` / `POLL_INTERVAL_SEG` | Validade do Pix e intervalo da verificação automática |
+| `TEMPO_INATIVIDADE_CARRINHO_MIN` / `AVISO_INATIVIDADE_MIN` | Carrinho sem cliques fecha após 15 min; o cliente é avisado 5 min antes |
 | `OWNER_IDS` | Donos: os únicos que usam os comandos de admin |
 
 ### Visual
@@ -132,7 +133,7 @@ A imagem do produto aparece ao lado do nome; a ideal é **quadrada, 512×512**. 
 
 | Desconto | Quem ganha |
 |---|---|
-| Premium (15%) | Quem tem o cargo `CARGO_DESCONTO_ID` |
+| Server Booster (15%) | Quem tem o cargo `CARGO_DESCONTO_ID` |
 | Código de staff (5% por padrão) | Quem digita o código de um membro da staff |
 | Cupom (o % do cupom) | Quem digita o cupom |
 

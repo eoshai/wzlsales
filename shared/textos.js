@@ -26,6 +26,10 @@ module.exports = {
     criado:   canal => `${ICONE.sucesso} Carrinho criado: ${canal}`,
     nomeCanal: usuario => `💰・carrinho-${usuario}`,
     topico:   (usuario, id) => `Carrinho de ${usuario} • ${id}`,
+    inatividadeTitulo: `${ICONE.alerta} Carrinho parado`,
+    inatividade: (userId, min) =>
+      `<@${userId}>, este carrinho fecha em **${min} minutos** por inatividade.\n` +
+      '-# Para mantê-lo aberto, clique em qualquer botão ou escolha um produto.',
   },
 
   // ─── Menu de produtos ────────────────────────────────────────────────────
@@ -34,8 +38,8 @@ module.exports = {
     comProdutos:  'Selecione um produto no menu abaixo para ver os detalhes e realizar sua compra.',
     semProdutos:  'Nenhum produto disponível no momento. Volte mais tarde!',
     placeholder:  'Selecione um produto...',
-    premiumTitulo: `${ICONE.premium} Desconto Premium`,
-    premium:      pct => `Você tem **${pct}% off** em toda a loja!`,
+    boosterTitulo: `${ICONE.festa} Desconto Server Booster`,
+    booster:      pct => `Você tem **${pct}% off** em toda a loja!`,
   },
 
   // ─── Código de comissão (opcional, botão na tela do produto) ─────────────
@@ -107,7 +111,7 @@ module.exports = {
   // ─── Entrega ─────────────────────────────────────────────────────────────
   entrega: {
     // Comprovante na DM
-    dmTitulo:   `Compra aprovada! ${ICONE.premium}`,
+    dmTitulo:   `Compra aprovada! ${ICONE.festa}`,
     dm:         produto => `Obrigado pela compra de **${produto}**!`,
     pedido:     'Pedido',
     valorPago:  'Valor pago',

@@ -47,7 +47,7 @@ module.exports = {
   VALOR_MINIMO_CUPOM: 1.00,
   // Desconto padrão de um código de comissão novo (dá para mudar por código no /addcodigo)
   DESCONTO_CODIGO_COMISSAO: 5,
-  // Teto da soma dos descontos (Premium + código + cupom). Ex.: 15 + 5 + 20 = 40
+  // Teto da soma dos descontos (Booster + código + cupom). Ex.: 15 + 5 + 20 = 40
   // vira 30. Um cupom de 100% não passa pelo teto: continua deixando grátis.
   DESCONTO_MAXIMO_PERCENT: 30,
 
@@ -56,6 +56,11 @@ module.exports = {
   TEMPO_FECHAR_CANAL_SEG: 5,
   // Espera antes de apagar o canal após Pix recusado ou expirado
   TEMPO_FECHAR_CANAL_FALHA_SEG: 10,
+  // Carrinho sem nenhum clique por este tempo (em minutos) é fechado. Não vale
+  // para carrinhos com Pix aguardando pagamento, pago ou com entrega que falhou.
+  TEMPO_INATIVIDADE_CARRINHO_MIN: 15,
+  // Quantos minutos antes de fechar o cliente é avisado (com menção)
+  AVISO_INATIVIDADE_MIN: 5,
   // Prazo para enviar arquivo/mencionar cargo (cadastro e compra de cargo)
   TEMPO_RESPOSTA_SEG: 30,
 

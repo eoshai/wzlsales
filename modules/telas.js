@@ -63,20 +63,27 @@ function telaPainel(guildId) {
 
 const carrinhoCriado   = canal => ({ embeds: [embed(Cores.sucesso, null, TX.carrinho.criado(canal))] });
 
+/** Aviso no carrinho parado: menciona o cliente (a menção notifica). */
+const avisoInatividade = (userId, minutos) => mensagemV2(cartao({
+  cor:    Cores.loja,
+  titulo: TX.carrinho.inatividadeTitulo,
+  blocos: [TX.carrinho.inatividade(userId, minutos)],
+}), { allowedMentions: { users: [userId] } });
+
 // ═══════════════════════════════════════════════════════════════════════════
 // CARRINHO (uma única mensagem, editada a cada passo)
 // ═══════════════════════════════════════════════════════════════════════════
 /**
  * Menu de produtos.
  * @param {object[]} disponiveis produtos já filtrados
- * @param {object}   cliente     { id, nome, premium }
+ * @param {object}   cliente     { id, nome, booster }
  * @param {boolean}  marcar      põe a menção ao cliente no topo (só na 1ª mensagem)
  */
 function telaMenu(disponiveis, cliente, marcar = false) {
   const lista  = disponiveis.slice(0, 25);
   const logo   = midiaMarca('logo');
   const blocos = [];
-  if (cliente.premium) blocos.push(`**${TX.menu.premiumTitulo}**\n${TX.menu.premium(CARGO_DESCONTO_PERCENT)}`);
+  if (cliente.booster) blocos.push(`**${TX.menu.boosterTitulo}**\n${TX.menu.booster(CARGO_DESCONTO_PERCENT)}`);
 
   const botoes = [];
   if (lista.length) {
@@ -425,6 +432,7 @@ module.exports = {
   textoValor,
   telaPainel,
   carrinhoCriado,
+  avisoInatividade,
   telaMenu,
   telaProduto,
   modalCodigo,

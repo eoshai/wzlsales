@@ -38,6 +38,8 @@ const {
   DESCONTO_MAXIMO_PERCENT,
   TEMPO_FECHAR_CANAL_SEG,
   TEMPO_FECHAR_CANAL_FALHA_SEG,
+  TEMPO_INATIVIDADE_CARRINHO_MIN,
+  AVISO_INATIVIDADE_MIN,
   TEMPO_RESPOSTA_SEG,
   OWNER_IDS,
 } = require('../shared/constants');
@@ -344,12 +346,12 @@ async function registrarComissao(guild, reg) {
 // PREÇO
 // ═══════════════════════════════════════════════════════════════════════════
 /**
- * Soma os descontos (Premium + código de comissão + cupom), limitados a
+ * Soma os descontos (Booster + código de comissão + cupom), limitados a
  * DESCONTO_MAXIMO_PERCENT. Só um cupom de 100% deixa o produto grátis.
  */
 function calcularPreco(produto, estado, membro) {
   const partes = [];
-  if (membro?.roles.cache.has(CARGO_DESCONTO_ID)) partes.push({ nome: 'Premium', pct: CARGO_DESCONTO_PERCENT });
+  if (membro?.roles.cache.has(CARGO_DESCONTO_ID)) partes.push({ nome: 'Booster', pct: CARGO_DESCONTO_PERCENT });
   if (estado.descontoComissao) partes.push({ nome: `Código ${estado.codigoComissao}`, pct: estado.descontoComissao });
   if (estado.descontoCupom)    partes.push({ nome: `Cupom ${estado.cupomCodigo}`,     pct: estado.descontoCupom });
 
@@ -377,7 +379,7 @@ const comEmojiValido = p =>
 
 const telaMenuPara = (membro, marcar = false) => telas.telaMenu(
   produtos().filter(produtoDisponivel).map(comEmojiValido),
-  { id: membro.id, nome: membro.displayName ?? membro.user?.username, premium: membro.roles.cache.has(CARGO_DESCONTO_ID) },
+  { id: membro.id, nome: membro.displayName ?? membro.user?.username, booster: membro.roles.cache.has(CARGO_DESCONTO_ID) },
   marcar,
 );
 
@@ -719,6 +721,7 @@ async function abrirCanalVenda(interaction) {
   });
 
   await canal.send(telaMenuPara(member, true));
+  atividade.set(canal.id, { ultima: Date.now() });
   await interaction.editReply(telas.carrinhoCriado(canal));
   logStaff(Cores.padrao, '🛒 Carrinho aberto', { Cliente: `<@${user.id}>`, Carrinho: `${canal}`, Número: `#${num}` });
 }
@@ -910,6 +913,47 @@ async function handleCancelar(interaction) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// INATIVIDADE DO CARRINHO
+// Carrinho sem cliques por TEMPO_INATIVIDADE_CARRINHO_MIN é fechado; o cliente
+// é avisado AVISO_INATIVIDADE_MIN antes. Carrinhos com Pix aguardando, pago ou
+// com entrega que falhou nunca fecham por aqui (eles têm o próprio fluxo).
+// A contagem fica na memória: após um reinício, recomeça do zero.
+// ═══════════════════════════════════════════════════════════════════════════
+const atividade = new Map(); // canalId → { ultima, avisoId }
+const minutos   = ms => ms / 60_000;
+
+function marcarAtividade(canal) {
+  const anterior = atividade.get(canal.id);
+  atividade.set(canal.id, { ultima: Date.now() });
+  if (anterior?.avisoId) canal.messages.delete(anterior.avisoId).catch(() => {});
+}
+
+async function varrerCarrinhos() {
+  const categoria = await buscarCanal(CATEGORIA_VENDAS_ID);
+  if (!categoria || categoria.type !== ChannelType.GuildCategory) return;
+  const agora = Date.now();
+
+  for (const canal of categoria.children.cache.values()) {
+    const userId = canal.topic?.match(/• (\d+)$/)?.[1];
+    if (!userId || pagamentoAbertoDoCanal(canal.id)) continue;
+
+    const a = atividade.get(canal.id);
+    if (!a) { atividade.set(canal.id, { ultima: agora }); continue; }
+    const parado = minutos(agora - a.ultima);
+
+    if (parado >= TEMPO_INATIVIDADE_CARRINHO_MIN) {
+      atividade.delete(canal.id);
+      const apagou = await canal.delete('Carrinho inativo').then(() => true, () => false);
+      if (apagou) logStaff(Cores.aviso, '⌛ Carrinho fechado por inatividade',
+        { Cliente: `<@${userId}>`, Carrinho: `#${canal.name}`, Parado: `${TEMPO_INATIVIDADE_CARRINHO_MIN} min` });
+    } else if (!a.avisoId && parado >= TEMPO_INATIVIDADE_CARRINHO_MIN - AVISO_INATIVIDADE_MIN) {
+      const msg = await canal.send(telas.avisoInatividade(userId, AVISO_INATIVIDADE_MIN)).catch(() => null);
+      a.avisoId = msg?.id ?? 'falhou'; // não tenta avisar de novo
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // ROTEAMENTO DAS INTERAÇÕES
 // ═══════════════════════════════════════════════════════════════════════════
 const idNumerico = (interaction, prefixo) => parseInt(interaction.customId.slice(prefixo.length), 10) || null;
@@ -946,6 +990,7 @@ async function rotearInteracao(interaction) {
   if (!interaction.isButton() && !interaction.isStringSelectMenu() && !interaction.isModalSubmit()) return;
   const rota = ROTAS.find(([combina]) => combina(interaction));
   if (!rota) return;
+  if (interaction.channel?.parentId === CATEGORIA_VENDAS_ID) marcarAtividade(interaction.channel);
   try {
     await rota[1](interaction);
   } catch (e) {
@@ -1085,7 +1130,7 @@ const COMANDOS = [
       const aviso = cargo.editable ? '' : '\n⚠️ Meu cargo está abaixo deste cargo: não vou conseguir entregá-lo até você subir meu cargo.';
       return responder(interaction, `${criado}\nCargo **${cargo.name}** vinculado.${aviso}`);
     }
-    await interaction.reply(`${criado}\nAgora **mencione o cargo** neste canal — você tem ${TEMPO_RESPOSTA_SEG} segundos.\nExemplo: @Premium`);
+    await interaction.reply(`${criado}\nAgora **mencione o cargo** neste canal — você tem ${TEMPO_RESPOSTA_SEG} segundos.\nExemplo: @Cliente`);
     const msg = await aguardarMensagem(interaction, m => m.mentions.roles.size > 0);
     if (!msg) return interaction.followUp(`Tempo esgotado. ${editar}`);
     const mencionado = msg.mentions.roles.first();
@@ -1394,7 +1439,7 @@ function registrar(client) {
   if (!MP_TOKEN) console.warn('[Vendas] MP_TOKEN não definido no .env: o Pix não vai funcionar.');
 
   client.on(Events.InteractionCreate, rotearInteracao);
-  client.on(Events.ChannelDelete, canal => estadoCanal.delete(canal.id));
+  client.on(Events.ChannelDelete, canal => { estadoCanal.delete(canal.id); atividade.delete(canal.id); });
 
   client.once(Events.ClientReady, async () => {
     try { await conferirEmojis(client); }
@@ -1402,6 +1447,7 @@ function registrar(client) {
     try { await retomarPagamentos(); }
     catch (e) { console.error('[Vendas/Pix] Erro ao retomar pagamentos:', e); }
     setInterval(verificarPendentes, POLL_INTERVAL_SEG * 1000);
+    setInterval(() => varrerCarrinhos().catch(e => console.error('[Vendas/Inatividade]', e)), 60_000);
   });
 
   return { commands: COMANDOS };
