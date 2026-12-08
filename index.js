@@ -1,17 +1,37 @@
 // index.js
 require('dotenv').config();
-const { Client, GatewayIntentBits, Partials, Events, MessageFlags } = require('discord.js');
+const { Client, GatewayIntentBits, Events, MessageFlags, Options } = require('discord.js');
 const { registrar } = require('./modules/vendas');
+
+// Só o próprio bot fica guardado nos caches de membros e usuários (o cargo
+// dele decide quais cargos consegue entregar). Os demais são buscados na hora
+// em que precisam, o que também garante cargos sempre atualizados.
+const soOBot = item => item.id === item.client.user?.id;
 
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent,
-    GatewayIntentBits.GuildMembers,
-    GatewayIntentBits.DirectMessages, // comentário da avaliação chega por DM
+    GatewayIntentBits.MessageContent, // anexo e menção de cargo no /addproduto
+    GatewayIntentBits.GuildMembers,   // mantém atualizados os cargos do próprio bot
   ],
-  partials: [Partials.Channel], // necessário para receber mensagens em DM
+  // Economia de RAM: o bot não precisa lembrar de mensagens, membros, etc.
+  makeCache: Options.cacheWithLimits({
+    MessageManager:             10,
+    GuildMemberManager:         { maxSize: 0, keepOverLimit: soOBot },
+    UserManager:                { maxSize: 0, keepOverLimit: soOBot },
+    PresenceManager:            0,
+    ReactionManager:            0,
+    ReactionUserManager:        0,
+    VoiceStateManager:          0,
+    StageInstanceManager:       0,
+    GuildStickerManager:        0,
+    GuildScheduledEventManager: 0,
+    GuildInviteManager:         0,
+    GuildBanManager:            0,
+    ThreadMemberManager:        0,
+    AutoModerationRuleManager:  0,
+  }),
 });
 
 const { commands } = registrar(client);
