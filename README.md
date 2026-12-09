@@ -7,7 +7,13 @@ Bot de loja para Discord com pagamento por **Pix (Mercado Pago)** e **entrega au
 - **Painel da loja** com banner e os botões **Comprar agora**, **Termos** e **Suporte**.
 - **Carrinho privado** por cliente: um canal só dele, que se apaga sozinho no fim da compra ou após 15 min sem uso (com aviso antes).
 - **Pix automático**: QR Code, botão **Copiar código** (fácil de usar no celular) e confirmação sem precisar clicar em nada.
-- **Entrega automática** de arquivo (ex.: `.rbxm`) ou de cargo, com **comprovante na DM**.
+- **Entrega automática** de arquivo (ex.: `.rbxm`), cargo ou **chave/licença** (uma diferente por venda), com **comprovante na DM**.
+- **Estoque** opcional por produto: Pix em aberto reservam a unidade, e a staff é avisada quando o estoque fica baixo ou acaba.
+- **Menu com páginas**: mais de 25 produtos viram páginas com **Anterior/Próxima**.
+- **Relatório de vendas** (`/relatorio`): faturamento, reembolsos, ticket médio, produtos e cupons mais vendidos.
+- **Reembolsos**: `/reembolsar` devolve pelo Mercado Pago; reembolsos e contestações feitos fora do bot também são detectados.
+- **Bloqueio** de clientes e **pausa das vendas** (`/bloquearvendas` / `/abrirvendas`).
+- **Cupom de agradecimento** na DM para quem avalia a compra.
 - **Descontos**: cargo Server Booster, cupons e códigos de staff, que se somam até um teto.
 - **Comissão** para a staff que indicou a venda (por código).
 - **Avaliação** pela DM: nota de 1 a 5 e comentário por formulário, publicada no canal de avaliações.
@@ -80,6 +86,10 @@ Toda a configuração fica em três arquivos da pasta `shared/`:
 | `CARGO_DESCONTO_ID` / `CARGO_DESCONTO_PERCENT` | Cargo Server Booster e o desconto dele |
 | `CARGO_DARP_ID` | Cargo que pode usar o `/darp` |
 | `CARGOS_COMISSAO` | Cargo → % de comissão |
+| `ESTOQUE_ALERTA` | Avisa a staff quando o estoque de um produto chega a este número |
+| `CUPOM_AVALIACAO_PERCENT` / `CUPOM_AVALIACAO_DIAS` | Cupom de agradecimento por avaliação (`0` desliga) |
+| `VERIFICAR_REEMBOLSOS_MIN` | De quanto em quanto tempo procurar reembolsos/contestações no Mercado Pago |
+| `BLOQUEAR_EM_CONTESTACAO` | Bloqueia na loja quem contesta um pagamento no banco |
 | `DESCONTO_CODIGO_COMISSAO` | Desconto padrão de um código de staff |
 | `DESCONTO_MAXIMO_PERCENT` | Teto da soma dos descontos |
 | `PIX_EXPIRACAO_SEG` / `POLL_INTERVAL_SEG` | Validade do Pix e intervalo da verificação automática |
@@ -99,15 +109,25 @@ Toda a configuração fica em três arquivos da pasta `shared/`:
 | Comando | O que faz |
 |---|---|
 | `/setup_vendas` | Cria o painel da loja no canal atual |
-| `/addproduto` | Cadastra um produto: nome, valor, tipo (Arquivo ou Cargo), arquivo ou cargo, emoji, descrição e imagem |
+| `/addproduto` | Cadastra um produto: nome, valor, tipo (Arquivo, Cargo ou Chave), arquivo ou cargo, emoji, descrição, imagem e estoque |
 | `/editarproduto` | Edita qualquer campo de um produto. `descricao:-` apaga a descrição; `remover_imagem` tira a imagem |
 | `/deletarproduto` | Remove um produto (e o arquivo dele, se ninguém mais usa) |
-| `/listarprodutos` | Lista os produtos e mostra quais estão indisponíveis |
-| `/cupom` | Cria um cupom (1% a 100%). Cada cliente usa cada cupom uma vez |
-| `/deletarcupom` / `/listarcupons` | Remove / lista cupons |
+| `/listarprodutos` | Lista os produtos, com estoque, e mostra quais estão indisponíveis |
+| `/estoque` | Mostra o estoque de um produto (para chaves, manda a lista em .txt), define uma quantidade ou deixa ilimitado |
+| `/addchaves` | Adiciona chaves a um produto do tipo Chave (separadas por vírgula ou num .txt, uma por linha). Repetidas e já vendidas são ignoradas |
+| `/removerchaves` | Remove uma chave ou todas |
+| `/cupom` | Cria um cupom (1% a 100%), com regras opcionais: validade, limite de usos, usos por pessoa, valor mínimo e produto |
+| `/editarcupom` | Muda qualquer regra de um cupom, ou pausa/reativa (`ativo`) |
+| `/deletarcupom` / `/listarcupons` | Remove / lista cupons, com usos e situação (ativo, pausado, expirado, esgotado) |
 | `/addcodigo` | Cria um código de comissão para um membro da staff |
 | `/deletarcodigo` / `/listarcodigos` | Remove / lista códigos de comissão |
-| `/vercomissoes` | Mostra as comissões de um membro da staff |
+| `/vercomissoes` | Mostra as comissões de um membro da staff: a receber, já pagas e estornadas |
+| `/pagarcomissao` | Marca as comissões de um staff como pagas (descontando estornos) e avisa ele por DM |
+| `/relatorio` | Relatório de vendas: hoje, ontem, 7 ou 30 dias, este mês, mês passado, este ano ou tudo |
+| `/reembolsar` | Devolve o dinheiro de uma venda (pelo nº do pedido ou ID do pagamento) |
+| `/bloquear` / `/desbloquear` / `/bloqueados` | Impede alguém de comprar / libera / lista |
+| `/bloquearvendas` | Paralisa as vendas até o `/abrirvendas` (com motivo opcional, mostrado aos clientes) |
+| `/abrirvendas` | Reabre as vendas |
 
 ### Staff e membros
 
@@ -139,13 +159,55 @@ A imagem do produto aparece ao lado do nome; a ideal é **quadrada, 512×512**. 
 
 Um cupom de **100%** não passa pelo teto: deixa o produto grátis.
 
+**Regras de cupom** (todas opcionais no `/cupom` e no `/editarcupom`):
+
+| Opção | Exemplo | Efeito |
+|---|---|---|
+| `validade` | `31/12/2026`, `31/12/2026 18:00`, `7d`, `12h`, `30min` | Vale até essa data (horário de Brasília; sem hora, até 23:59). No `/editarcupom`, `-` tira a validade |
+| `usos` | `50` | Limite total de usos. Pix em aberto com o cupom já ocupam uma vaga. No `/editarcupom`, `0` tira o limite |
+| `por_pessoa` | `3` | Quantas vezes cada cliente pode usar (padrão 1) |
+| `valor_minimo` | `20,00` | Só vale em produtos a partir desse valor (`-` tira) |
+| `produto` | `4` | Só vale nesse produto (ID do `/listarprodutos`; `0` volta a valer em todos) |
+| `ativo` (só no editar) | `False` | Pausa o cupom sem apagá-lo |
+
+Um Pix gerado com um cupom válido continua valendo mesmo que o cupom expire antes do pagamento.
+
+## Estoque e chaves
+
+- Sem estoque definido, o produto é **ilimitado**. Com `/estoque quantidade:10`, cada entrega baixa uma unidade.
+- Produto do tipo **Chave**: cada venda entrega uma chave diferente da lista (`/addchaves`), dentro do comprovante na DM. O estoque é o número de chaves.
+- Um Pix em aberto **reserva** a unidade; se expirar ou for cancelado, ela volta.
+- Produto esgotado continua no menu com a marca **Esgotado**, mas não pode ser comprado.
+- Se as chaves acabarem entre o pagamento e a entrega, a entrega falha com aviso à staff: adicione chaves e o cliente clica em **Tentar novamente**.
+
+## Reembolsos
+
+- `/reembolsar venda:123` devolve o valor total pelo Mercado Pago, avisa o cliente por DM (com o motivo, se houver) e:
+  - **estorna a comissão** da venda (se já tinha sido paga, é descontada no próximo `/pagarcomissao`);
+  - **devolve o uso do cupom** ao cliente;
+  - **tira o cargo** vendido (dá para desligar com `remover_cargo:False`). Arquivos e chaves já enviados não têm como voltar.
+- A cada 15 minutos o bot procura no Mercado Pago:
+  - **reembolsos** feitos pelo painel do MP: aplica o mesmo de cima;
+  - **contestações** (chargeback) pelo banco do cliente: aplica e **bloqueia o cliente** (`BLOQUEAR_EM_CONTESTACAO`);
+  - **disputas abertas**: só avisa a staff, para responder no painel do MP.
+
+## Vendas paralisadas e bloqueios
+
+- Com `/bloquearvendas`, ninguém abre carrinho nem gera Pix novo. Pix já gerados continuam valendo e são entregues.
+- Cliente bloqueado (`/bloquear`) não abre carrinho nem gera Pix.
+
+## Cupom de agradecimento
+
+Quem avalia uma compra (qualquer nota) recebe na mesma DM um cupom **pessoal** de `CUPOM_AVALIACAO_PERCENT`% (hoje 10%), de uso único, válido por `CUPOM_AVALIACAO_DIAS` dias. Só a própria pessoa consegue usar. Esses cupons ficam fora do `/listarcupons` e são apagados sozinhos depois de usados ou vencidos.
+
 **Comissão:**
 
 - Só o **dono do código** usado na compra ganha, e só se tiver um cargo de `CARGOS_COMISSAO` (hoje: Staff, **10%**).
 - Ela é calculada sobre o **valor pago**, já com os descontos.
 - Ter o cargo de Staff sozinho não gera comissão.
 - Cupons não geram comissão e resgates grátis também não.
-- O bot **só registra** quanto cada um tem a receber (`/vercomissoes`, `/minhascomissoes`); o pagamento é feito por fora.
+- O bot **só registra** quanto cada um tem a receber (`/vercomissoes`, `/minhascomissoes`); o pagamento é feito por fora. Depois de pagar, use `/pagarcomissao` para zerar o saldo.
+- Venda reembolsada tem a comissão **estornada**.
 
 ## Dados (`data/`)
 
@@ -158,6 +220,9 @@ O bot guarda tudo em arquivos JSON na pasta `data/`, que ele cria sozinho.
 | `cupons.json` / `codigos_comissao.json` | Cupons e códigos de staff |
 | `comissoes.json` | Comissões registradas |
 | `pagamentos.json` | Pix e entregas, inclusive os em andamento (os encerrados somem após 30 dias) |
+| `vendas.json` | Histórico **permanente** de vendas (relatório e reembolsos). Na primeira vez, é criado com as vendas dos últimos 30 dias do `pagamentos.json` |
+| `bloqueados.json` | Clientes bloqueados |
+| `loja.json` | Se as vendas estão paralisadas |
 | `venda_counter.json` / `entregas_counter.json` | Contadores de carrinhos e de vendas |
 
 - **A pasta `data/` não vai para o git**: cada lugar onde o bot roda tem os próprios dados.

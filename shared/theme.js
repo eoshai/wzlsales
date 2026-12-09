@@ -24,6 +24,8 @@ const EMOJIS = {
   cancelar: '<:xx:1579641179287322624>',      // todos os botões "Cancelar"
   cupom:    '🎟️',                              // botão "Tenho um cupom"
   presente: '🎁',                              // botão "Resgatar" (cupom 100%)
+  anterior: '◀️',                              // páginas do menu de produtos
+  proxima:  '▶️',
   staff:     '<:Etiquetabrancaminimalistacomfuro:1579637647993741332>', // botão "Código de staff"
   copiar:    '<:prancheta:1579637986302103622>',                        // botão "Copiar código" do Pix
   atualizar: '<:conedesincronizaocircularbrancos:1579638356025802864>', // botão "Verificar agora"

@@ -40,6 +40,10 @@ module.exports = {
     placeholder:  'Selecione um produto...',
     boosterTitulo: `${ICONE.festa} Desconto Server Booster`,
     booster:      pct => `Você tem **${pct}% off** em toda a loja!`,
+    pagina:       (atual, total) => `Página ${atual} de ${total}`,
+    botaoAnterior: 'Anterior',
+    botaoProxima: 'Próxima',
+    esgotado:     'Esgotado',
   },
 
   // ─── Código de comissão (opcional, botão na tela do produto) ─────────────
@@ -60,7 +64,10 @@ module.exports = {
     entrega: {
       anexo: 'Arquivo enviado automaticamente na sua DM',
       cargo: 'Cargo entregue automaticamente',
+      chave: 'Chave enviada automaticamente na sua DM',
     },
+    campoEstoque:     'Estoque',
+    estoque:          n => (n === 1 ? '**Última unidade!**' : `${n} disponíveis`),
     dicaCodigo:       pct => `Tem um código de algum membro da staff? Ele dá **${pct}% de desconto**.`,
     botaoPagar:       'Pagar com Pix',
     botaoResgatar:    'Resgatar',
@@ -121,6 +128,7 @@ module.exports = {
     arquivoAbaixo: 'Seu arquivo está logo abaixo:',
     cargoEntregue: cargo => `O cargo **${cargo}** já está na sua conta.`,
     cargoCliente:  'Você também recebeu o cargo de **Cliente**!',
+    chaveEntregue: 'Sua chave:',
     guarde:     'Guarde esta mensagem: ela é o comprovante da sua compra.',
     botaoSuporte: 'Precisa de ajuda?',
     falhaTitulo: 'Pagamento recebido, mas a entrega falhou',
@@ -160,6 +168,8 @@ module.exports = {
     modalExemplo:     'Conte como foi sua experiência com o produto',
     enviadaTitulo:    'Avaliação enviada!',
     enviada:          'Obrigado! Sua avaliação já está no canal de avaliações.',
+    presente:         (pct, dias) => `${ICONE.festa} **Um presente para você:** um cupom de **${pct}% de desconto** na próxima compra.`,
+    presenteRodape:   dias => `Vale por ${dias} dias, uma vez, só para você. Use no botão "Tenho um cupom".`,
     estrela:          n => `${n} estrela${s(n)}`,
     // Post no canal de avaliações
     postTitulo:       numero => (numero ? `Avaliação・Entrega ${numero}` : 'Avaliação'),
@@ -180,6 +190,9 @@ module.exports = {
     jaAberto:          canal => ['carrinho', `Você já tem um carrinho aberto: ${canal}`, 'Continue a sua compra por lá.'],
     carrinhoIndisponivel: ['erro', 'Não consegui abrir seu carrinho agora.', 'Tente de novo em instantes.', true],
     produtoIndisponivel: ['alerta', 'Este produto não está disponível no momento.', 'Escolha outro produto no menu ou volte mais tarde.', true],
+    produtoEsgotado:   ['alerta', 'Este produto esgotou.', 'Escolha outro produto no menu ou volte mais tarde.'],
+    lojaFechada:       motivo => ['alerta', 'A loja está fechada no momento.', motivo ? `Motivo: ${motivo}` : 'Volte mais tarde!'],
+    bloqueado:         ['erro', 'Você não pode fazer compras nesta loja.', null, true],
     produtoPerdido:    ['alerta', 'Não encontrei o produto deste carrinho.', 'Escolha o produto de novo no menu. Se o menu sumiu, cancele e abra outro carrinho.'],
     pixEmAndamento:    ['alerta', 'Já existe um Pix aberto neste carrinho.', 'Pague o Pix acima ou cancele para começar de novo.'],
     // Código de comissão
@@ -187,7 +200,14 @@ module.exports = {
     codigoProprio:     ['alerta', 'Você não pode usar o seu próprio código de comissão.', 'Continue sem código ou use o de outro membro da staff.'],
     // Cupom
     cupomInvalido:     codigo => ['erro', `O cupom **${codigo}** não existe.`, 'Confira se digitou certo ou continue sem cupom.'],
-    cupomUsado:        codigo => ['alerta', `Você já usou o cupom **${codigo}**.`, 'Cada cupom vale uma vez por pessoa.'],
+    cupomUsado:        (codigo, vezes = 1) => vezes > 1
+      ? ['alerta', `Você já usou o cupom **${codigo}** ${vezes} vezes.`, `Ele vale ${vezes} vezes por pessoa.`]
+      : ['alerta', `Você já usou o cupom **${codigo}**.`, 'Ele vale uma vez por pessoa.'],
+    cupomExpirado:     codigo => ['alerta', `O cupom **${codigo}** expirou.`, 'Continue sem cupom.'],
+    cupomEsgotado:     codigo => ['alerta', `O cupom **${codigo}** já atingiu o limite de usos.`, 'Continue sem cupom.'],
+    cupomPausado:      codigo => ['alerta', `O cupom **${codigo}** não está disponível no momento.`, 'Continue sem cupom.'],
+    cupomDeOutro:      codigo => ['alerta', `O cupom **${codigo}** é pessoal e pertence a outra pessoa.`, 'Continue sem cupom.'],
+    cupomOutroProduto: codigo => ['alerta', `O cupom **${codigo}** não vale para este produto.`, 'Continue sem cupom ou escolha outro produto.'],
     cupomReservado:    codigo => ['alerta', `O cupom **${codigo}** está num Pix seu que ainda não foi pago.`, 'Pague ou cancele aquele Pix para usar o cupom aqui.'],
     cupomMinimo:       valor => ['alerta', `Este cupom vale só em compras a partir de ${valor}.`, 'Continue sem cupom.'],
     // Verificar pagamento
@@ -212,6 +232,14 @@ module.exports = {
     pagoAntesDeCancelar: ['sucesso', 'Seu pagamento já tinha sido aprovado, então a compra não foi cancelada.', 'Seu produto está sendo entregue.'],
     // Carrinho de antes da atualização
     versaoAntiga:      ['alerta',  'Este carrinho é de uma versão anterior da loja.', 'Clique em **Cancelar** e abra um novo carrinho.'],
+  },
+
+  // ─── Reembolso (DM do cliente) ───────────────────────────────────────────
+  reembolso: {
+    dmTitulo: 'Reembolso realizado',
+    dm:       (produto, valor) => `O valor de **${valor}** da compra de **${produto}** foi devolvido para você pelo Pix.`,
+    motivo:   motivo => `**Motivo:** ${motivo}`,
+    prazo:    'O dinheiro pode levar alguns minutos para aparecer no seu banco.',
   },
 
   // ─── /darp (DM de quem recebe) ───────────────────────────────────────────

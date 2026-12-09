@@ -73,16 +73,22 @@ const avisoInatividade = (userId, minutos) => mensagemV2(cartao({
 // ═══════════════════════════════════════════════════════════════════════════
 // CARRINHO (uma única mensagem, editada a cada passo)
 // ═══════════════════════════════════════════════════════════════════════════
+/** O menu de seleção do Discord aceita no máximo 25 opções: o resto vai para outras páginas. */
+const POR_PAGINA = 25;
+
 /**
- * Menu de produtos.
- * @param {object[]} disponiveis produtos já filtrados
+ * Menu de produtos, em páginas de 25.
+ * @param {object[]} disponiveis produtos já filtrados (com `esgotado` marcado)
  * @param {object}   cliente     { id, nome, booster }
  * @param {boolean}  marcar      põe a menção ao cliente no topo (só na 1ª mensagem)
+ * @param {number}   pagina      página a mostrar, começando em 0
  */
-function telaMenu(disponiveis, cliente, marcar = false) {
-  const lista  = disponiveis.slice(0, 25);
-  const logo   = midiaMarca('logo');
-  const blocos = [];
+function telaMenu(disponiveis, cliente, marcar = false, pagina = 0) {
+  const paginas = Math.max(1, Math.ceil(disponiveis.length / POR_PAGINA));
+  const atual   = Math.min(Math.max(0, pagina || 0), paginas - 1);
+  const lista   = disponiveis.slice(atual * POR_PAGINA, (atual + 1) * POR_PAGINA);
+  const logo    = midiaMarca('logo');
+  const blocos  = [];
   if (cliente.booster) blocos.push(`**${TX.menu.boosterTitulo}**\n${TX.menu.booster(CARGO_DESCONTO_PERCENT)}`);
 
   const botoes = [];
@@ -90,7 +96,7 @@ function telaMenu(disponiveis, cliente, marcar = false) {
     const opcoes = lista.map(p => {
       const opt = new StringSelectMenuOptionBuilder()
         .setLabel(p.nome.slice(0, 100))
-        .setDescription(`${reais(p.valor)} • ${tipoLabel(p.tipo)}`)
+        .setDescription(`${reais(p.valor)} • ${tipoLabel(p.tipo)}${p.esgotado ? ` • ${TX.menu.esgotado}` : ''}`)
         .setValue(`produto_${p.id}`);
       if (p.emoji_id) opt.setEmoji({ id: p.emoji_id, name: p.emoji_nome || 'e' });
       return opt;
@@ -100,11 +106,22 @@ function telaMenu(disponiveis, cliente, marcar = false) {
       .setPlaceholder(TX.menu.placeholder)
       .addOptions(opcoes)));
   }
-  botoes.push(linha(botaoCancelar()));
+  const rodapeBotoes = [];
+  if (paginas > 1) {
+    rodapeBotoes.push(
+      botao(ID.PAGINA_MENU + (atual - 1), TX.menu.botaoAnterior).setEmoji(EMOJIS.anterior).setDisabled(atual === 0),
+      botao(ID.PAGINA_MENU + (atual + 1), TX.menu.botaoProxima).setEmoji(EMOJIS.proxima).setDisabled(atual === paginas - 1),
+    );
+  }
+  rodapeBotoes.push(botaoCancelar());
+  botoes.push(linha(...rodapeBotoes));
 
+  const subtitulo = !lista.length ? TX.menu.semProdutos
+    : paginas > 1 ? `${TX.menu.comProdutos} ${TX.menu.pagina(atual + 1, paginas)}.`
+    : TX.menu.comProdutos;
   const card = cartao({
     titulo:    TX.menu.titulo(cliente.nome),
-    subtitulo: lista.length ? TX.menu.comProdutos : TX.menu.semProdutos,
+    subtitulo,
     thumb:     logo?.url,
     blocos,
     botoes,
@@ -130,6 +147,10 @@ function telaProduto(produto, preco, estado, imagem = null, aviso = null) {
     `**${TX.produto.campoValor}:** ${textoValor(produto, preco)}`,
     `**${TX.produto.campoEntrega}:** ${TX.produto.entrega[produto.tipo] ?? tipoLabel(produto.tipo)}`,
   ];
+  // Só produtos com estoque limitado mostram a quantidade
+  if (Number.isFinite(produto.estoqueLivre)) {
+    detalhes.push(`**${TX.produto.campoEstoque}:** ${TX.produto.estoque(produto.estoqueLivre)}`);
+  }
   if (preco.partes.length) {
     detalhes.push(`**${TX.produto.campoDescontos}:**\n${preco.partes.map(p => `• ${p.nome}: **${p.pct}%**`).join('\n')}`);
   }
@@ -291,9 +312,10 @@ function falhaEntrega(reg, motivo, comBotao = true) {
  * @param {object} o
  * @param {AttachmentBuilder|null} o.anexo        arquivo do produto (tipo anexo)
  * @param {string|null}            o.cargo        nome do cargo entregue (tipo cargo)
+ * @param {string|null}            o.chave        chave entregue (tipo chave)
  * @param {boolean}                o.cargoCliente o cargo de Cliente foi dado de verdade
  */
-function comprovante(reg, produto, { anexo = null, cargo = null, cargoCliente = false } = {}) {
+function comprovante(reg, produto, { anexo = null, cargo = null, chave = null, cargoCliente = false } = {}) {
   const logo = midiaMarca('logo');
   const T = TX.entrega;
   const detalhes = [
@@ -306,6 +328,7 @@ function comprovante(reg, produto, { anexo = null, cargo = null, cargoCliente = 
   const blocos = [detalhes];
   const extras = [cargo && T.cargoEntregue(cargo), cargoCliente && T.cargoCliente].filter(Boolean);
   if (extras.length) blocos.push(extras.join('\n'));
+  if (chave) blocos.push(null, `**${T.chaveEntregue}**\n\`\`\`${chave.replace(/`/g, "'")}\`\`\``);
   if (anexo) blocos.push(null, T.arquivoAbaixo, arquivoNoCartao(anexo));
   blocos.push(`-# ${T.guarde}`);
 
@@ -398,9 +421,18 @@ const modalAvaliacao = (estrelas, prodId, guildId, numero) =>
       .setMaxLength(300)
       .setRequired(true)));
 
-function avaliacaoEnviada(estrelas, comentario) {
+/**
+ * Avaliação enviada. `presente` ({ codigo, pct, dias }) é o cupom de
+ * agradecimento, se houver.
+ */
+function avaliacaoEnviada(estrelas, comentario, presente = null) {
   const blocos = [`**${TX.avaliacao.suaNota(estrelasTexto(estrelas), estrelas)}**`];
   if (comentario) blocos.push(`> ${limparComentario(comentario).replace(/\n/g, '\n> ')}`);
+  if (presente) {
+    blocos.push(null,
+      `${TX.avaliacao.presente(presente.pct, presente.dias)}\n### \`${presente.codigo}\`\n` +
+      `-# ${TX.avaliacao.presenteRodape(presente.dias)}`);
+  }
   return mensagemV2(cartao({ titulo: TX.avaliacao.enviadaTitulo, intro: TX.avaliacao.enviada, blocos, rodape: MARCA.nome }));
 }
 
@@ -427,7 +459,22 @@ function avaliacaoPost(usuario, produto, estrelas, comentario, numero) {
   }));
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// REEMBOLSO (DM do cliente)
+// ═══════════════════════════════════════════════════════════════════════════
+function dmReembolso(venda, motivo = null) {
+  const R = TX.reembolso;
+  const blocos = [motivo && R.motivo(motivo), `-# ${R.prazo}`].filter(Boolean);
+  return mensagemV2(cartao({
+    titulo: R.dmTitulo,
+    intro:  R.dm(venda.produtoNome, reais(venda.valorFinal)),
+    blocos,
+    rodape: `${MARCA.nome} • Pagamento ${venda.id}`,
+  }));
+}
+
 module.exports = {
+  dmReembolso,
   tituloProduto,
   textoValor,
   telaPainel,

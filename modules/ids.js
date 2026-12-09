@@ -4,6 +4,7 @@
 const ID = {
   ABRIR:          'abrir_venda',
   SELECIONAR:     'selecionar_produto',
+  PAGINA_MENU:    'menu_pagina_',        // + número da página (0 = primeira)
   CANCELAR:       'btn_cancelar',
   INSERIR_CODIGO: 'btn_inserir_codigo_', // + produtoId
   PULAR_CODIGO:   'btn_pular_codigo_',   // + produtoId

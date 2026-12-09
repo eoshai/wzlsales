@@ -49,7 +49,7 @@ function lerReais(texto) {
   const v = Number(t);
   return Number.isFinite(v) && v >= 0.01 ? Math.round(v * 100) / 100 : null;
 }
-const tipoLabel = t => ({ anexo: 'Arquivo', cargo: 'Cargo' }[t] || t);
+const tipoLabel = t => ({ anexo: 'Arquivo', cargo: 'Cargo', chave: 'Chave' }[t] || t);
 
 // ─── Embeds clássicos (staff, comandos de admin e telas ainda não migradas) ─
 function embed(cor, titulo, descricao) {

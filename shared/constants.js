@@ -43,13 +43,30 @@ module.exports = {
 
   // ─── Pagamento (Pix) ─────────────────────────────────────────────────────
   PIX_EXPIRACAO_SEG: 600,
-  POLL_INTERVAL_SEG: 10,
+  POLL_INTERVAL_SEG: 5,
   VALOR_MINIMO_CUPOM: 1.00,
   // Desconto padrão de um código de comissão novo (dá para mudar por código no /addcodigo)
   DESCONTO_CODIGO_COMISSAO: 5,
   // Teto da soma dos descontos (Booster + código + cupom). Ex.: 15 + 5 + 20 = 40
   // vira 30. Um cupom de 100% não passa pelo teto: continua deixando grátis.
   DESCONTO_MAXIMO_PERCENT: 30,
+
+  // ─── Estoque ─────────────────────────────────────────────────────────────
+  // Avisa no log da staff quando o estoque de um produto chega a este número
+  ESTOQUE_ALERTA: 3,
+
+  // ─── Cupom de agradecimento pela avaliação ───────────────────────────────
+  // Quem avalia uma compra ganha um cupom pessoal, de uso único, na DM.
+  // 0 desliga o presente.
+  CUPOM_AVALIACAO_PERCENT: 10,
+  CUPOM_AVALIACAO_DIAS: 7,
+
+  // ─── Reembolsos ──────────────────────────────────────────────────────────
+  // De quanto em quanto tempo o bot procura no Mercado Pago reembolsos e
+  // contestações feitos fora do bot (pelo painel do MP ou pelo banco do cliente)
+  VERIFICAR_REEMBOLSOS_MIN: 15,
+  // Cliente que contesta um pagamento (chargeback) é bloqueado na loja
+  BLOQUEAR_EM_CONTESTACAO: true,
 
   // ─── Tempos (em segundos) ────────────────────────────────────────────────
   // Espera antes de apagar o canal após compra concluída ou cancelada
