@@ -1,7 +1,8 @@
 // index.js
 require('dotenv').config();
 const { Client, GatewayIntentBits, Events, MessageFlags, Options } = require('discord.js');
-const { registrar } = require('./modules/vendas');
+const { registrar } = require('./modules/registrar');
+const { resumo } = require('./modules/nucleo/memoria');
 
 // Só o próprio bot fica guardado nos caches de membros e usuários (o cargo
 // dele decide quais cargos consegue entregar). Os demais são buscados na hora
@@ -9,15 +10,18 @@ const { registrar } = require('./modules/vendas');
 const soOBot = item => item.id === item.client.user?.id;
 
 const client = new Client({
+  // O bot só reage a interações (botões, menus, formulários e comandos), que
+  // chegam sem intent nenhuma. Sem GuildMessages/MessageContent, o Discord não
+  // manda ao bot cada mensagem escrita no servidor.
   intents: [
-    GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent, // anexo e menção de cargo no /addproduto
-    GatewayIntentBits.GuildMembers,   // mantém atualizados os cargos do próprio bot
+    GatewayIntentBits.Guilds,       // canais, cargos e emojis
+    GatewayIntentBits.GuildMembers, // mantém atualizados os cargos do próprio bot
   ],
   // Economia de RAM: o bot não precisa lembrar de mensagens, membros, etc.
+  // (MessageManager e ThreadManager valem também para DMs, threads e fóruns.)
   makeCache: Options.cacheWithLimits({
-    MessageManager:             10,
+    MessageManager:             0,
+    ThreadManager:              0,
     GuildMemberManager:         { maxSize: 0, keepOverLimit: soOBot },
     UserManager:                { maxSize: 0, keepOverLimit: soOBot },
     PresenceManager:            0,
@@ -31,13 +35,23 @@ const client = new Client({
     GuildBanManager:            0,
     ThreadMemberManager:        0,
     AutoModerationRuleManager:  0,
+    ApplicationCommandManager:  0,
+    EntitlementManager:         0,
   }),
+  // Rede de segurança: se algo entrar no cache mesmo assim, sai periodicamente.
+  // (Canais de DM, que nenhum sweeper cobre, são limpos de hora em hora em modules/tarefas.js.)
+  sweepers: {
+    ...Options.DefaultSweeperSettings,
+    messages: { interval: 600, lifetime: 300 },
+    users:    { interval: 600, filter: () => u => u.id !== u.client.user?.id },
+  },
 });
 
-const { commands } = registrar(client);
+const { commands, parar } = registrar(client);
 
 client.once(Events.ClientReady, async () => {
   console.log(`Logado como ${client.user.tag}`);
+  console.log(`[RAM] Ao ligar: ${resumo()}`);
   try {
     await client.application.commands.set(commands.map(c => c.data.toJSON()));
     console.log('Comandos registrados com sucesso!');
@@ -62,5 +76,19 @@ client.on(Events.Error, e => console.error('Erro no cliente do Discord:', e));
 
 // Um erro esquecido em algum lugar não derruba o bot inteiro.
 process.on('unhandledRejection', e => console.error('Promise rejeitada sem tratamento:', e));
+
+// Desligamento limpo (a hospedagem manda SIGTERM ao reiniciar/parar). Os dados
+// já estão no disco: cada gravação é síncrona e atômica.
+let desligando = false;
+for (const sinal of ['SIGTERM', 'SIGINT']) {
+  process.on(sinal, async () => {
+    if (desligando) return;
+    desligando = true;
+    console.log(`[Bot] ${sinal} recebido: desligando.`);
+    parar();
+    await client.destroy().catch(() => {});
+    process.exit(0);
+  });
+}
 
 client.login(process.env.DISCORD_TOKEN);

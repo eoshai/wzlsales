@@ -16,6 +16,7 @@ const ID = {
   COPIAR:         'copiar_pix_',         // + paymentId
   REENTREGAR:     'reentregar_',         // + paymentId
   AVALIACAO:      'dmav_',               // <acao>_<estrelas>_<produtoId>_<guildId>_<numeroDaVenda>
+  MODAL_PRODUTO:  'modal_produto_',      // + produtoId (arquivo/cargo do /produto adicionar)
 };
 
 module.exports = { ID };

@@ -10,9 +10,9 @@ Bot de loja para Discord com pagamento por **Pix (Mercado Pago)** e **entrega au
 - **Entrega automática** de arquivo (ex.: `.rbxm`), cargo ou **chave/licença** (uma diferente por venda), com **comprovante na DM**.
 - **Estoque** opcional por produto: Pix em aberto reservam a unidade, e a staff é avisada quando o estoque fica baixo ou acaba.
 - **Menu com páginas**: mais de 25 produtos viram páginas com **Anterior/Próxima**.
-- **Relatório de vendas** (`/relatorio`): faturamento, reembolsos, ticket médio, produtos e cupons mais vendidos.
-- **Reembolsos**: `/reembolsar` devolve pelo Mercado Pago; reembolsos e contestações feitos fora do bot também são detectados.
-- **Bloqueio** de clientes e **pausa das vendas** (`/bloquearvendas` / `/abrirvendas`).
+- **Relatório de vendas** (`/vendas relatorio`): faturamento, reembolsos, ticket médio, produtos e cupons mais vendidos.
+- **Reembolsos**: `/vendas reembolsar` devolve pelo Mercado Pago; reembolsos e contestações feitos fora do bot também são detectados.
+- **Bloqueio** de clientes e **pausa das vendas** (`/vendas bloquear` / `/vendas abrir`).
 - **Cupom de agradecimento** na DM para quem avalia a compra.
 - **Descontos**: cargo Server Booster, cupons e códigos de staff, que se somam até um teto.
 - **Comissão** para a staff que indicou a venda (por código).
@@ -35,7 +35,7 @@ Com um cupom de 100%, o botão vira **Resgatar** e a entrega é feita sem Pix.
 ## Requisitos
 
 - **Node.js 18** ou mais novo.
-- Um bot no [Discord Developer Portal](https://discord.com/developers/applications) com as intents **Server Members** e **Message Content** ativadas.
+- Um bot no [Discord Developer Portal](https://discord.com/developers/applications) com a intent **Server Members** ativada. A **Message Content** não é mais necessária: o bot só reage a botões, menus, formulários e comandos.
 - Uma conta no **Mercado Pago** com chave Pix cadastrada e uma aplicação em [Suas integrações](https://www.mercadopago.com.br/developers/panel/app).
 
 ## Instalação
@@ -95,6 +95,7 @@ Toda a configuração fica em três arquivos da pasta `shared/`:
 | `PIX_EXPIRACAO_SEG` / `POLL_INTERVAL_SEG` | Validade do Pix e intervalo da verificação automática |
 | `TEMPO_INATIVIDADE_CARRINHO_MIN` / `AVISO_INATIVIDADE_MIN` | Carrinho sem cliques fecha após 15 min; o cliente é avisado 5 min antes |
 | `OWNER_IDS` | Donos: os únicos que usam os comandos de admin |
+| `MONITOR_RAM_MIN` / `ALERTA_RAM_MB` | De quanto em quanto tempo o uso de RAM vai para o console, e acima de quantos MB a staff é avisada |
 
 ### Visual
 
@@ -106,28 +107,32 @@ Toda a configuração fica em três arquivos da pasta `shared/`:
 
 ### Admin (só os donos em `OWNER_IDS`)
 
+Os comandos de admin ficam agrupados por assunto: digite `/produto` e o Discord mostra as opções (`adicionar`, `editar`...).
+
 | Comando | O que faz |
 |---|---|
-| `/setup_vendas` | Cria o painel da loja no canal atual |
-| `/addproduto` | Cadastra um produto: nome, valor, tipo (Arquivo, Cargo ou Chave), arquivo ou cargo, emoji, descrição, imagem e estoque |
-| `/editarproduto` | Edita qualquer campo de um produto. `descricao:-` apaga a descrição; `remover_imagem` tira a imagem |
-| `/deletarproduto` | Remove um produto (e o arquivo dele, se ninguém mais usa) |
-| `/listarprodutos` | Lista os produtos, com estoque, e mostra quais estão indisponíveis |
-| `/estoque` | Mostra o estoque de um produto (para chaves, manda a lista em .txt), define uma quantidade ou deixa ilimitado |
-| `/addchaves` | Adiciona chaves a um produto do tipo Chave (separadas por vírgula ou num .txt, uma por linha). Repetidas e já vendidas são ignoradas |
-| `/removerchaves` | Remove uma chave ou todas |
-| `/cupom` | Cria um cupom (1% a 100%), com regras opcionais: validade, limite de usos, usos por pessoa, valor mínimo e produto |
-| `/editarcupom` | Muda qualquer regra de um cupom, ou pausa/reativa (`ativo`) |
-| `/deletarcupom` / `/listarcupons` | Remove / lista cupons, com usos e situação (ativo, pausado, expirado, esgotado) |
-| `/addcodigo` | Cria um código de comissão para um membro da staff |
-| `/deletarcodigo` / `/listarcodigos` | Remove / lista códigos de comissão |
-| `/vercomissoes` | Mostra as comissões de um membro da staff: a receber, já pagas e estornadas |
-| `/pagarcomissao` | Marca as comissões de um staff como pagas (descontando estornos) e avisa ele por DM |
-| `/relatorio` | Relatório de vendas: hoje, ontem, 7 ou 30 dias, este mês, mês passado, este ano ou tudo |
-| `/reembolsar` | Devolve o dinheiro de uma venda (pelo nº do pedido ou ID do pagamento) |
-| `/bloquear` / `/desbloquear` / `/bloqueados` | Impede alguém de comprar / libera / lista |
-| `/bloquearvendas` | Paralisa as vendas até o `/abrirvendas` (com motivo opcional, mostrado aos clientes) |
-| `/abrirvendas` | Reabre as vendas |
+| `/vendas painel` | Cria o painel da loja no canal atual |
+| `/vendas bloquear` | Paralisa as vendas até o `/vendas abrir` (com motivo opcional, mostrado aos clientes) |
+| `/vendas abrir` | Reabre as vendas |
+| `/vendas relatorio` | Relatório de vendas: hoje, ontem, 7 ou 30 dias, este mês, mês passado, este ano ou tudo |
+| `/vendas reembolsar` | Devolve o dinheiro de uma venda (pelo nº do pedido ou ID do pagamento) |
+| `/produto adicionar` | Cadastra um produto: nome, valor, tipo (Arquivo, Cargo ou Chave), arquivo ou cargo, emoji, descrição, imagem e estoque. Sem `arquivo:`/`cargo:`, abre um formulário para enviar o arquivo ou escolher o cargo |
+| `/produto editar` | Edita qualquer campo de um produto. `descricao:-` apaga a descrição; `remover_imagem` tira a imagem |
+| `/produto deletar` | Remove um produto (e o arquivo dele, se ninguém mais usa) |
+| `/produto listar` | Lista os produtos, com estoque, e mostra quais estão indisponíveis |
+| `/estoque ver` | Mostra o estoque de um produto (para chaves, manda a lista em .txt) |
+| `/estoque definir` | Define uma quantidade ou deixa ilimitado (`ilimitado:True`) |
+| `/chaves adicionar` | Adiciona chaves a um produto do tipo Chave (separadas por vírgula ou num .txt, uma por linha). Repetidas e já vendidas são ignoradas |
+| `/chaves remover` | Remove uma chave ou todas |
+| `/cupom criar` | Cria um cupom (1% a 100%), com regras opcionais: validade, limite de usos, usos por pessoa, valor mínimo e produto |
+| `/cupom editar` | Muda qualquer regra de um cupom, ou pausa/reativa (`ativo`) |
+| `/cupom deletar` / `/cupom listar` | Remove / lista cupons, com usos e situação (ativo, pausado, expirado, esgotado) |
+| `/codigo criar` | Cria um código de comissão para um membro da staff |
+| `/codigo deletar` / `/codigo listar` | Remove / lista códigos de comissão |
+| `/comissao ver` | Mostra as comissões de um membro da staff: a receber, já pagas e estornadas |
+| `/comissao pagar` | Marca as comissões de um staff como pagas (descontando estornos) e avisa ele por DM |
+| `/cliente bloquear` / `desbloquear` / `bloqueados` | Impede alguém de comprar / libera / lista |
+| `/ram` | Mostra o uso de memória do bot (RSS, heap) e o tamanho dos caches |
 
 ### Staff e membros
 
@@ -139,7 +144,7 @@ Toda a configuração fica em três arquivos da pasta `shared/`:
 ### Dica: cadastrar um produto num comando só
 
 ```
-/addproduto nome:Rádio por Voice Chat valor:49.99 tipo:Arquivo
+/produto adicionar nome:Rádio por Voice Chat valor:49.99 tipo:Arquivo
   arquivo:(anexe o .rbxm) imagem:(anexe a foto)
   emoji:<:walkietalkie:1579642670987608114>
   descricao:Rádio com voice chat real para roleplay no Roblox.
@@ -159,31 +164,31 @@ A imagem do produto aparece ao lado do nome; a ideal é **quadrada, 512×512**. 
 
 Um cupom de **100%** não passa pelo teto: deixa o produto grátis.
 
-**Regras de cupom** (todas opcionais no `/cupom` e no `/editarcupom`):
+**Regras de cupom** (todas opcionais no `/cupom criar` e no `/cupom editar`):
 
 | Opção | Exemplo | Efeito |
 |---|---|---|
-| `validade` | `31/12/2026`, `31/12/2026 18:00`, `7d`, `12h`, `30min` | Vale até essa data (horário de Brasília; sem hora, até 23:59). No `/editarcupom`, `-` tira a validade |
-| `usos` | `50` | Limite total de usos. Pix em aberto com o cupom já ocupam uma vaga. No `/editarcupom`, `0` tira o limite |
+| `validade` | `31/12/2026`, `31/12/2026 18:00`, `7d`, `12h`, `30min` | Vale até essa data (horário de Brasília; sem hora, até 23:59). No `/cupom editar`, `-` tira a validade |
+| `usos` | `50` | Limite total de usos. Pix em aberto com o cupom já ocupam uma vaga. No `/cupom editar`, `0` tira o limite |
 | `por_pessoa` | `3` | Quantas vezes cada cliente pode usar (padrão 1) |
 | `valor_minimo` | `20,00` | Só vale em produtos a partir desse valor (`-` tira) |
-| `produto` | `4` | Só vale nesse produto (ID do `/listarprodutos`; `0` volta a valer em todos) |
+| `produto` | `4` | Só vale nesse produto (ID do `/produto listar`; `0` volta a valer em todos) |
 | `ativo` (só no editar) | `False` | Pausa o cupom sem apagá-lo |
 
 Um Pix gerado com um cupom válido continua valendo mesmo que o cupom expire antes do pagamento.
 
 ## Estoque e chaves
 
-- Sem estoque definido, o produto é **ilimitado**. Com `/estoque quantidade:10`, cada entrega baixa uma unidade.
-- Produto do tipo **Chave**: cada venda entrega uma chave diferente da lista (`/addchaves`), dentro do comprovante na DM. O estoque é o número de chaves.
+- Sem estoque definido, o produto é **ilimitado**. Com `/estoque definir quantidade:10`, cada entrega baixa uma unidade.
+- Produto do tipo **Chave**: cada venda entrega uma chave diferente da lista (`/chaves adicionar`), dentro do comprovante na DM. O estoque é o número de chaves.
 - Um Pix em aberto **reserva** a unidade; se expirar ou for cancelado, ela volta.
 - Produto esgotado continua no menu com a marca **Esgotado**, mas não pode ser comprado.
 - Se as chaves acabarem entre o pagamento e a entrega, a entrega falha com aviso à staff: adicione chaves e o cliente clica em **Tentar novamente**.
 
 ## Reembolsos
 
-- `/reembolsar venda:123` devolve o valor total pelo Mercado Pago, avisa o cliente por DM (com o motivo, se houver) e:
-  - **estorna a comissão** da venda (se já tinha sido paga, é descontada no próximo `/pagarcomissao`);
+- `/vendas reembolsar venda:123` devolve o valor total pelo Mercado Pago, avisa o cliente por DM (com o motivo, se houver) e:
+  - **estorna a comissão** da venda (se já tinha sido paga, é descontada no próximo `/comissao pagar`);
   - **devolve o uso do cupom** ao cliente;
   - **tira o cargo** vendido (dá para desligar com `remover_cargo:False`). Arquivos e chaves já enviados não têm como voltar.
 - A cada 15 minutos o bot procura no Mercado Pago:
@@ -193,12 +198,12 @@ Um Pix gerado com um cupom válido continua valendo mesmo que o cupom expire ant
 
 ## Vendas paralisadas e bloqueios
 
-- Com `/bloquearvendas`, ninguém abre carrinho nem gera Pix novo. Pix já gerados continuam valendo e são entregues.
-- Cliente bloqueado (`/bloquear`) não abre carrinho nem gera Pix.
+- Com `/vendas bloquear`, ninguém abre carrinho nem gera Pix novo. Pix já gerados continuam valendo e são entregues.
+- Cliente bloqueado (`/cliente bloquear`) não abre carrinho nem gera Pix.
 
 ## Cupom de agradecimento
 
-Quem avalia uma compra (qualquer nota) recebe na mesma DM um cupom **pessoal** de `CUPOM_AVALIACAO_PERCENT`% (hoje 10%), de uso único, válido por `CUPOM_AVALIACAO_DIAS` dias. Só a própria pessoa consegue usar. Esses cupons ficam fora do `/listarcupons` e são apagados sozinhos depois de usados ou vencidos.
+Quem avalia uma compra (qualquer nota) recebe na mesma DM um cupom **pessoal** de `CUPOM_AVALIACAO_PERCENT`% (hoje 10%), de uso único, válido por `CUPOM_AVALIACAO_DIAS` dias. Só a própria pessoa consegue usar. Esses cupons ficam fora do `/cupom listar` e são apagados sozinhos depois de usados ou vencidos.
 
 **Comissão:**
 
@@ -206,7 +211,7 @@ Quem avalia uma compra (qualquer nota) recebe na mesma DM um cupom **pessoal** d
 - Ela é calculada sobre o **valor pago**, já com os descontos.
 - Ter o cargo de Staff sozinho não gera comissão.
 - Cupons não geram comissão e resgates grátis também não.
-- O bot **só registra** quanto cada um tem a receber (`/vercomissoes`, `/minhascomissoes`); o pagamento é feito por fora. Depois de pagar, use `/pagarcomissao` para zerar o saldo.
+- O bot **só registra** quanto cada um tem a receber (`/comissao ver`, `/minhascomissoes`); o pagamento é feito por fora. Depois de pagar, use `/comissao pagar` para zerar o saldo.
 - Venda reembolsada tem a comissão **estornada**.
 
 ## Dados (`data/`)
@@ -230,15 +235,34 @@ O bot guarda tudo em arquivos JSON na pasta `data/`, que ele cria sozinho.
 - Faça backup da pasta de vez em quando.
 - O bot lê os JSONs ao ligar: edições manuais com ele ligado são sobrescritas.
 
+## Memória (RAM)
+
+A hospedagem tem **100 MB**. Para caber com folga, o bot:
+
+- só usa as intents `Guilds` e `GuildMembers` (não recebe as mensagens do servidor);
+- não guarda mensagens, membros, usuários, threads nem presenças em cache, e limpa periodicamente o que sobrar (inclusive os canais de DM dos clientes);
+- baixa arquivos de produto direto para o disco, em pedaços, e entrega **um arquivo por vez** (o envio pelo Discord carrega o arquivo inteiro na RAM);
+- roda com `--max-old-space-size=64 --max-semi-space-size=2`, que faz o Node liberar memória mais cedo (`START` no `discloud.config` e `npm start`).
+
+**Monitorar:** a cada `MONITOR_RAM_MIN` minutos aparece no console uma linha `[RAM] RSS ... | heap ...`. O comando `/ram` mostra o uso na hora. Acima de `ALERTA_RAM_MB` (90 MB), a staff recebe um aviso no log. O valor que a hospedagem compara com o teto é o **RSS**.
+
 ## Estrutura do projeto
 
 ```
-index.js            Liga o bot e registra os comandos
+index.js              Liga o bot: intents, caches, login e desligamento limpo
 modules/
-  vendas.js         Lógica: dados, Pix, entrega, comandos
-  telas.js          Tudo o que o cliente vê (painel, carrinho, Pix, DMs, avisos)
-  ui.js             Peças de interface reutilizáveis (cartões, botões)
-  ids.js            IDs dos botões (não mude: o painel já postado usa eles)
+  registrar.js        Conecta tudo ao Discord (eventos, retomada ao ligar, tarefas)
+  tarefas.js          Tarefas periódicas (verificação de Pix, reembolsos, limpezas, RAM)
+  nucleo/             Cliente, HTTP (fetch), logs da staff, datas, fila e monitor de RAM
+  dados/              JSONs (armazenamento e histórico de vendas) e arquivos dos produtos
+  servicos/           Regras: estoque, cupons, comissões, Mercado Pago, pagamentos,
+                      entrega, reembolsos, relatório, emojis e bloqueios
+  carrinho/           Estado de cada carrinho, preço e fechamento por inatividade
+  interacoes/         Botões, menus e formulários (rotas.js distribui para cada um)
+  comandos/           Comandos de barra (/produto, /cupom, /vendas... com subcomandos)
+  telas/              Tudo o que o cliente vê (loja, pagamento, DMs)
+  ui.js               Peças de interface reutilizáveis (cartões, botões)
+  ids.js              IDs dos botões (não mude: o painel já postado usa eles)
 shared/
   constants.js      IDs do servidor, valores e tempos
   theme.js          Cores, emojis e marca
@@ -258,3 +282,4 @@ data/               Dados do bot (fora do git)
 | Cargo não é entregue | Suba o cargo do bot acima do cargo vendido |
 | Cliente não recebe a DM | Ele precisa ativar **Mensagens diretas** do servidor e clicar em **Tentar novamente** no carrinho |
 | Bot responde duas vezes | Há duas cópias ligadas com o mesmo token: deixe só uma |
+| Aviso "🧠 Uso de memória alto" no log | Use `/ram` para ver o uso; confira se a hospedagem está rodando com o `START` do `discloud.config` |

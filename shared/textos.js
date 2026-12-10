@@ -6,7 +6,7 @@ const { EMOJIS, ICONE } = require('./theme');
 const s = n => (n !== 1 ? 's' : ''); // plural de "estrela"
 
 module.exports = {
-  // ─── Painel da loja (/setup_vendas) ──────────────────────────────────────
+  // ─── Painel da loja (/vendas painel) ──────────────────────────────────────
   painel: {
     titulo: 'Boas vindas à nossa loja!',
     descricao:

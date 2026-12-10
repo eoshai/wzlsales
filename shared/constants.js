@@ -36,7 +36,7 @@ module.exports = {
 
   // Cargo → % de comissão sobre o valor PAGO nas vendas com o código da pessoa.
   // Quem tiver mais de um cargo da lista recebe o maior %. O bot só registra
-  // (/vercomissoes, /minhascomissoes); o pagamento é feito por fora.
+  // (/comissao ver, /minhascomissoes); o pagamento é feito por fora.
   CARGOS_COMISSAO: {
     '1416913194169012384': 10, // Staff
   },
@@ -45,7 +45,7 @@ module.exports = {
   PIX_EXPIRACAO_SEG: 600,
   POLL_INTERVAL_SEG: 5,
   VALOR_MINIMO_CUPOM: 1.00,
-  // Desconto padrão de um código de comissão novo (dá para mudar por código no /addcodigo)
+  // Desconto padrão de um código de comissão novo (dá para mudar por código no /codigo criar)
   DESCONTO_CODIGO_COMISSAO: 5,
   // Teto da soma dos descontos (Booster + código + cupom). Ex.: 15 + 5 + 20 = 40
   // vira 30. Um cupom de 100% não passa pelo teto: continua deixando grátis.
@@ -78,8 +78,12 @@ module.exports = {
   TEMPO_INATIVIDADE_CARRINHO_MIN: 15,
   // Quantos minutos antes de fechar o cliente é avisado (com menção)
   AVISO_INATIVIDADE_MIN: 5,
-  // Prazo para enviar arquivo/mencionar cargo (cadastro e compra de cargo)
-  TEMPO_RESPOSTA_SEG: 30,
+
+  // ─── Memória (a hospedagem tem 100 MB) ───────────────────────────────────
+  // De quanto em quanto tempo o uso de RAM é registrado no console
+  MONITOR_RAM_MIN: 10,
+  // Acima disto (RSS, em MB) a staff é avisada no log, no máximo 1x por hora
+  ALERTA_RAM_MB: 90,
 
   // ─── Donos (acesso aos comandos de admin) ────────────────────────────────
   OWNER_IDS: new Set([BigInt('905874224437157959')]),

@@ -1,0 +1,64 @@
+// modules/interacoes/rotas.js
+// ROTEAMENTO das interações (botões, menus e formulários) para cada handler.
+const TX = require('../../shared/textos');
+const telas = require('../telas');
+const { ID } = require('../ids');
+const { ehV2 } = require('../ui');
+const { avisar, idNumerico } = require('../nucleo/discord');
+const { logStaff } = require('../nucleo/logs');
+const { produtoDoPasso, telaMenuPara } = require('../carrinho/estado');
+const { marcarAtividade } = require('../carrinho/inatividade');
+const { abrirCanalVenda, handleSelecionarProduto, handleModalCodigo, handleModalCupom } = require('./compra');
+const { handlePagar, handleVerificar, handleCopiar, handleReentregar, handleCancelar } = require('./pagamento');
+const { handleAvaliacao } = require('./avaliacao');
+const { handleModalProduto } = require('./cadastroProduto');
+const { Cores, CATEGORIA_VENDAS_ID } = require('../../shared/constants');
+
+/**
+ * Passos do carrinho só funcionam em carrinhos no formato novo: uma mensagem
+ * antiga (embed) não pode virar cartão. Carrinhos abertos antes da
+ * atualização só conseguem cancelar (e os Pix já gerados seguem normais).
+ */
+const soCarrinhoNovo = handler => interaction =>
+  ehV2(interaction.message) ? handler(interaction) : avisar(interaction, TX.avisos.versaoAntiga);
+
+const ROTAS = [
+  [i => i.isButton() && i.customId === ID.ABRIR,                 abrirCanalVenda],
+  [i => i.isButton() && i.customId === ID.CANCELAR,              handleCancelar],
+  [i => i.isStringSelectMenu() && i.customId === ID.SELECIONAR,  soCarrinhoNovo(handleSelecionarProduto)],
+  [i => i.isButton() && i.customId.startsWith(ID.PAGINA_MENU),   soCarrinhoNovo(i =>
+    i.update(telaMenuPara(i.member, false, parseInt(i.customId.slice(ID.PAGINA_MENU.length), 10) || 0)))],
+  [i => i.isButton() && i.customId.startsWith(ID.INSERIR_CODIGO), soCarrinhoNovo(i => {
+    produtoDoPasso(i, idNumerico(i, ID.INSERIR_CODIGO));
+    return i.showModal(telas.modalCodigo());
+  })],
+  [i => i.isButton() && i.customId.startsWith(ID.PULAR_CODIGO),  i => avisar(i, TX.avisos.versaoAntiga)], // só existe em carrinhos antigos
+  [i => i.isModalSubmit() && i.customId === ID.MODAL_CODIGO,     soCarrinhoNovo(handleModalCodigo)],
+  [i => i.isButton() && i.customId === ID.CUPOM,                 soCarrinhoNovo(i => i.showModal(telas.modalCupom()))],
+  [i => i.isModalSubmit() && i.customId === ID.MODAL_CUPOM,      soCarrinhoNovo(handleModalCupom)],
+  [i => i.isButton() && i.customId.startsWith(ID.PAGAR),         soCarrinhoNovo(i => handlePagar(i, idNumerico(i, ID.PAGAR)))],
+  [i => i.isButton() && i.customId.startsWith(ID.VERIFICAR),     handleVerificar],
+  [i => i.isButton() && i.customId.startsWith(ID.COPIAR),        handleCopiar],
+  [i => i.isButton() && i.customId.startsWith(ID.REENTREGAR),    handleReentregar],
+  [i => i.isButton() && i.customId.startsWith(ID.AVALIACAO),     handleAvaliacao],
+  [i => i.isModalSubmit() && i.customId.startsWith(ID.AVALIACAO), handleAvaliacao],
+  [i => i.isModalSubmit() && i.customId.startsWith(ID.MODAL_PRODUTO), handleModalProduto],
+];
+
+async function rotearInteracao(interaction) {
+  if (!interaction.isButton() && !interaction.isStringSelectMenu() && !interaction.isModalSubmit()) return;
+  const rota = ROTAS.find(([combina]) => combina(interaction));
+  if (!rota) return;
+  if (interaction.channel?.parentId === CATEGORIA_VENDAS_ID) marcarAtividade(interaction.channel);
+  try {
+    await rota[1](interaction);
+  } catch (e) {
+    console.error(`[Vendas/Interação] Erro em "${interaction.customId}":`, e);
+    logStaff(Cores.erro, '🛑 Erro inesperado numa interação',
+      { Usuário: `<@${interaction.user?.id}>`, Botão: `${interaction.customId}`, Canal: interaction.channelId && `<#${interaction.channelId}>` },
+      `\`\`\`${String(e?.message ?? e).slice(0, 900)}\`\`\``);
+    await avisar(interaction, TX.avisos.erroInesperado).catch(() => {});
+  }
+}
+
+module.exports = { rotearInteracao };

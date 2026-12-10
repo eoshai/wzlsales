@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js",
+    "start": "node --max-old-space-size=64 --max-semi-space-size=2 index.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "engines": {
@@ -14,7 +14,6 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "axios": "^1.17.0",
     "discord.js": "^14.26.4",
     "dotenv": "^17.4.2"
   }
