@@ -26,11 +26,18 @@ const {
 
 const tituloProduto = p => `${p.emoji_raw ? `${p.emoji_raw}  ` : ''}${p.nome}`;
 
+/** Preço riscado + preço final. O % off é sobre o preço normal (já conta a promoção). */
 function textoValor(produto, preco) {
   if (preco.gratis) return `~~${reais(produto.valor)}~~ **${TX.produto.gratis}**`;
-  if (preco.total)  return `~~${reais(produto.valor)}~~ **${reais(preco.valorFinal)}** (${preco.total}% off)`;
+  if (preco.valorFinal < produto.valor) {
+    const pct = Math.round((1 - preco.valorFinal / produto.valor) * 100);
+    return `~~${reais(produto.valor)}~~ **${reais(preco.valorFinal)}** (${pct}% off)`;
+  }
   return `**${reais(produto.valor)}**`;
 }
+
+/** "4,8" */
+const nota1 = m => m.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 // ═══════════════════════════════════════════════════════════════════════════
 // PAINEL E ABERTURA DO CARRINHO
@@ -85,7 +92,12 @@ function telaMenu(disponiveis, cliente, marcar = false, pagina = 0) {
     const opcoes = lista.map(p => {
       const opt = new StringSelectMenuOptionBuilder()
         .setLabel(p.nome.slice(0, 100))
-        .setDescription(`${reais(p.valor)} • ${tipoLabel(p.tipo)}${p.esgotado ? ` • ${TX.menu.esgotado}` : ''}`)
+        .setDescription([
+          `${p.promo ? '🔥 ' : ''}${reais(p.precoAtual ?? p.valor)}`,
+          tipoLabel(p.tipo),
+          p.avaliacao && `⭐ ${nota1(p.avaliacao.media)}`,
+          p.esgotado && TX.menu.esgotado,
+        ].filter(Boolean).join(' • ').slice(0, 100))
         .setValue(`produto_${p.id}`);
       if (p.emoji_id) opt.setEmoji({ id: p.emoji_id, name: p.emoji_nome || 'e' });
       return opt;
@@ -134,6 +146,8 @@ function telaProduto(produto, preco, estado, imagem = null, aviso = null) {
 
   const detalhes = [
     `**${TX.produto.campoValor}:** ${textoValor(produto, preco)}`,
+    preco.promo && `**${TX.produto.campoPromocao}:** ${TX.produto.promocao(Math.floor(preco.promo.ate / 1000))}`,
+    produto.avaliacao && `**${TX.produto.campoAvaliacoes}:** ${TX.produto.avaliacoes(EMOJIS.star, nota1(produto.avaliacao.media), produto.avaliacao.total)}`,
     `**${TX.produto.campoEntrega}:** ${TX.produto.entrega[produto.tipo] ?? tipoLabel(produto.tipo)}`,
   ];
   // Só produtos com estoque limitado mostram a quantidade
@@ -146,7 +160,7 @@ function telaProduto(produto, preco, estado, imagem = null, aviso = null) {
 
   const blocos = [];
   if (aviso) blocos.push(aviso, null);
-  blocos.push(detalhes.join('\n'));
+  blocos.push(detalhes.filter(Boolean).join('\n'));
   const dicas = [preco.gratis ? TX.produto.instrucaoGratis : TX.produto.instrucaoPagar];
   if (!estado.codigoComissao && !preco.gratis) dicas.push(TX.produto.dicaCodigo(DESCONTO_CODIGO_COMISSAO));
   blocos.push(dicas.map(d => `-# ${d}`).join('\n'));

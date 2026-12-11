@@ -6,7 +6,8 @@
 //   nucleo/     cliente, HTTP, logs, tempo, fila e monitor de RAM
 //   dados/      JSONs (armazenamento e histórico) e arquivos dos produtos
 //   servicos/   regras: estoque, cupons, comissões, Mercado Pago, pagamentos,
-//               entrega, reembolsos, relatório, emojis, bloqueios
+//               entrega, reembolsos, relatório, emojis, bloqueios, tickets,
+//               transcript, Groq e verificação do YouTube
 //   carrinho/   estado de cada carrinho e fechamento por inatividade
 //   interacoes/ botões, menus e formulários (rotas.js distribui)
 //   comandos/   comandos de barra
@@ -18,6 +19,9 @@ const { MP_TOKEN } = require('./servicos/mercadopago');
 const { retomarPagamentos } = require('./servicos/pagamentos');
 const { limparCuponsPessoais } = require('./servicos/cupons');
 const { conferirEmojis } = require('./servicos/emojis');
+const { reconciliarTickets, aoApagarCanal } = require('./servicos/tickets');
+const { groqDisponivel } = require('./servicos/groq');
+const { CARGO_INSCRITO_ID } = require('../shared/constants');
 const { esquecerEstado } = require('./carrinho/estado');
 const { esquecerAtividade } = require('./carrinho/inatividade');
 const { rotearInteracao } = require('./interacoes/rotas');
@@ -27,9 +31,10 @@ const { iniciarTarefas, pararTarefas } = require('./tarefas');
 function registrar(client) {
   definirBot(client);
   if (!MP_TOKEN) console.warn('[Vendas] MP_TOKEN não definido no .env: o Pix não vai funcionar.');
+  if (!groqDisponivel()) console.warn('[YouTube] GROQ_API_KEY não definida no .env: a verificação de inscrito fica desligada.');
 
   client.on(Events.InteractionCreate, rotearInteracao);
-  client.on(Events.ChannelDelete, canal => { esquecerEstado(canal.id); esquecerAtividade(canal.id); });
+  client.on(Events.ChannelDelete, canal => { esquecerEstado(canal.id); esquecerAtividade(canal.id); aoApagarCanal(canal); });
 
   client.once(Events.ClientReady, async () => {
     try { await conferirEmojis(client); }
@@ -39,10 +44,20 @@ function registrar(client) {
     try { await retomarPagamentos(); }
     catch (e) { console.error('[Vendas/Pix] Erro ao retomar pagamentos:', e); }
     limparCuponsPessoais();
+    try { reconciliarTickets(); }
+    catch (e) { console.error('[Tickets] Erro ao conferir tickets abertos:', e); }
+    conferirCargoInscrito(client);
     iniciarTarefas();
   });
 
   return { commands: COMANDOS, parar: pararTarefas };
+}
+
+/** Avisa no console se o bot não consegue entregar o cargo de inscrito. */
+function conferirCargoInscrito(client) {
+  const cargo = client.guilds.cache.map(g => g.roles.cache.get(CARGO_INSCRITO_ID)).find(Boolean);
+  if (!cargo) console.warn(`[YouTube] Cargo de inscrito ${CARGO_INSCRITO_ID} não encontrado nos servidores do bot.`);
+  else if (!cargo.editable) console.warn(`[YouTube] O cargo "${cargo.name}" está acima do cargo do bot: suba o cargo do bot para entregá-lo.`);
 }
 
 module.exports = { registrar };

@@ -1,7 +1,7 @@
 // shared/textos.js
 // Todos os textos que o CLIENTE vê, num lugar só. Para mudar uma frase do bot,
 // mexa aqui. Textos com valores variáveis são funções.
-const { EMOJIS, ICONE } = require('./theme');
+const { EMOJIS, ICONE, MARCA } = require('./theme');
 
 const s = n => (n !== 1 ? 's' : ''); // plural de "estrela"
 
@@ -66,6 +66,10 @@ module.exports = {
       cargo: 'Cargo entregue automaticamente',
       chave: 'Chave enviada automaticamente na sua DM',
     },
+    campoPromocao:    '🔥 Promoção',
+    promocao:         seg => `termina <t:${seg}:R>`,
+    campoAvaliacoes:  'Avaliações',
+    avaliacoes:       (estrela, media, total) => `${estrela} **${media}** de 5 (${total} avaliaç${total === 1 ? 'ão' : 'ões'})`,
     campoEstoque:     'Estoque',
     estoque:          n => (n === 1 ? '**Última unidade!**' : `${n} disponíveis`),
     dicaCodigo:       pct => `Tem um código de algum membro da staff? Ele dá **${pct}% de desconto**.`,
@@ -97,6 +101,9 @@ module.exports = {
     rodape:       (id, seg) => `ID: ${id} • Verificação automática a cada ${seg}s`,
     botaoVerificar: 'Verificar agora',
     botaoCopiar:  'Copiar código',
+    lembreteTitulo: `⏰ Seu Pix está quase expirando`,
+    lembrete:     (userId, seg) => `<@${userId}>, o Pix acima expira <t:${seg}:R>. Se ainda quer o produto, pague agora.\n` +
+                  '-# Depois disso o carrinho fecha e você precisa abrir outro.',
   },
 
   // ─── Estados da compra (mesma mensagem do carrinho) ──────────────────────
@@ -128,6 +135,7 @@ module.exports = {
     arquivoAbaixo: 'Seu arquivo está logo abaixo:',
     cargoEntregue: cargo => `O cargo **${cargo}** já está na sua conta.`,
     cargoCliente:  'Você também recebeu o cargo de **Cliente**!',
+    subiuNivel:    cargo => `${ICONE.festa} Você subiu de nível e ganhou o cargo **${cargo}**!`,
     chaveEntregue: 'Sua chave:',
     guarde:     'Guarde esta mensagem: ela é o comprovante da sua compra.',
     botaoSuporte: 'Precisa de ajuda?',
@@ -246,5 +254,171 @@ module.exports = {
   darp: {
     dmTitulo: produto => `Você recebeu: ${produto}`,
     dm:       produto => `A equipe da loja te enviou o produto **${produto}**. O arquivo está logo abaixo:`,
+  },
+
+  // ─── Nova versão de um produto (DM de quem comprou) ───────────────────────
+  atualizacao: {
+    titulo:        produto => `Atualização: ${produto}`,
+    intro:         produto => `Saiu uma nova versão de **${produto}**, que você comprou. Ela já é sua, sem custo nenhum.`,
+    novidades:     'O que mudou',
+    arquivoAbaixo: 'O arquivo atualizado está logo abaixo:',
+  },
+
+  // ─── Suporte (tickets) ───────────────────────────────────────────────────
+  // As categorias do menu ficam no constants.js (MOTIVOS_TICKET e MOTIVOS_FECHAMENTO).
+  tickets: {
+    // Painel
+    painelTitulo:     `Suporte ${MARCA.nome}`,
+    painelSubtitulo:  'Precisa de ajuda? Abra um atendimento e nossa equipe fala com você num canal só seu.',
+    categoriasTitulo: 'Escolha a categoria',
+    painelNota:       'Cada pessoa pode ter 1 atendimento aberto por vez. Quanto mais detalhes você mandar, mais rápido resolvemos.',
+    placeholder:      '📩 Escolha uma categoria para começar',
+    rodape:           `${MARCA.nome} • Suporte`,
+    painelCriado:     'Painel de suporte criado!',
+    // Canal do atendimento
+    nomeCanal: numero => `📩・suporte-${numero}`,
+    topico:    (usuario, numero, id) => `Suporte #${numero} • ${usuario} • ${id}`,
+    criado:    canal => `Seu atendimento foi aberto em ${canal}.`,
+    botaoIr:   'Abrir canal',
+    // Cartão do atendimento
+    titulo:        numero => `Atendimento #${numero}`,
+    boasVindas:    userId => `Olá, <@${userId}>! Já chamamos a equipe. Enquanto isso, conte com detalhes o que aconteceu (prints ajudam bastante).`,
+    categoria:     'Categoria',
+    atendente:     'Atendente',
+    abertoEm:      'Aberto',
+    aguardando:    '*ninguém ainda*',
+    botaoAssumir:  'Atender',
+    botaoAssumido: 'Em atendimento',
+    botaoConfig:   'Gerenciar',
+    botaoFechar:   'Encerrar',
+    // Últimas compras (só em "Problema com compra")
+    comprasTitulo:   'Compras recentes deste membro',
+    semCompras:      'Nenhuma compra encontrada com esta conta.',
+    comprasNota:     'Dados do momento em que o atendimento foi aberto.',
+    compraSemNumero: 'Pix',
+    compraGratis:    'grátis',
+    statusCompra: {
+      pix:         '⏳ Pix aguardando pagamento',
+      entregando:  '📦 Pago, entregando',
+      falhou:      '⚠️ Pago, entrega falhou',
+      entregue:    '✅ Entregue',
+      reembolsada: '↩️ Reembolsada',
+    },
+    // Inatividade
+    avisoInatividade:   (userId, seg) => `⏰ <@${userId}>, este atendimento está parado. Se ninguém mandar mensagem, ele será encerrado <t:${seg}:R>.`,
+    fechadoInatividade: (horas, seg) => `⌛ Atendimento encerrado por ficar ${horas} horas sem mensagens.\n-# Este canal some em ${seg} segundos.`,
+    // Ranking da staff (chat da staff, toda semana, e /ticket ranking)
+    ranking: {
+      titulo:       'Ranking do suporte',
+      periodo:      (dias, seg) => `Atendimentos encerrados nos últimos ${dias} dias (desde <t:${seg}:d>)`,
+      atendimentos: n => (n === 1 ? 'atendimento' : 'atendimentos'),
+      total:        'Atendimentos encerrados',
+      notaGeral:    'Nota média do suporte',
+      semAtendente: 'Encerrados sem ninguém assumir',
+      vazio:        'Nenhum atendimento assumido no período.',
+      legenda:      '⭐ nota média dada pelos membros · ⏱️ tempo médio até clicar em Atender',
+    },
+    assumiu:       (staffId, userId) => `🙋 <@${staffId}> vai cuidar do seu caso a partir de agora, <@${userId}>.`,
+    // Gerenciar
+    configTitulo:         'Gerenciar atendimento',
+    configSubtitulo:      'Libere ou tire o acesso de alguém a este canal.',
+    placeholderAdicionar: '➕ Dar acesso a um membro',
+    placeholderRemover:   '➖ Tirar o acesso de um membro',
+    adicionado: (por, alvo) => `➕ <@${alvo}> agora tem acesso a este atendimento (por <@${por}>).`,
+    removido:   (por, alvo) => `➖ <@${alvo}> não tem mais acesso a este atendimento (por <@${por}>).`,
+    // Encerrar
+    fecharTitulo:      'Encerrar atendimento',
+    fecharSubtitulo:   'Antes de encerrar, diga o porquê:',
+    placeholderFechar: 'Motivo do encerramento',
+    fechando:          'Encerrando o atendimento...',
+    fechadoPor: (por, motivo, seg) => `🔒 <@${por}> encerrou este atendimento · **${motivo}**\n-# Este canal some em ${seg} segundos.`,
+    // Avaliação na DM de quem abriu (mesmo fluxo da avaliação de compra)
+    avTitulo:        'Avalie nosso suporte',
+    avPedido:        numero => `Seu atendimento **#${numero}** foi encerrado.\nQue nota você dá para ele, de **1 a 5**?`,
+    avEncerramento:  motivo => `Encerrado como: ${motivo}`,
+    avRodape:        'Leva só alguns segundos e ajuda a gente a melhorar!',
+    avModalExemplo:  'O que achou do atendimento? O que podemos melhorar?',
+    // Post no canal público de avaliações do suporte
+    postTitulo:      numero => `Avaliação do suporte・#${numero}`,
+    postAtendente:   'Atendente',
+    postMotivo:      'Categoria',
+    semAtendente:    'Ninguém assumiu',
+    // Avisos [tipo, texto, próximo passo]
+    jaAberto:        canal => ['alerta', `Você já tem um atendimento aberto: ${canal}`, 'Continue a conversa por lá.'],
+    indisponivel:    ['erro',   'Não consegui abrir seu atendimento agora.', 'Tente de novo daqui a pouco ou chame alguém da equipe.'],
+    soStaff:         ['erro',   'Só a equipe de suporte pode usar este botão.'],
+    naoEncontrado:   ['alerta', 'Este atendimento já foi encerrado.', 'Se ainda precisar de ajuda, abra outro pelo painel de suporte.'],
+    jaAssumido:      staffId => ['info', `<@${staffId}> já está cuidando deste atendimento.`],
+    semPermissao:    ['erro',   'Só quem abriu o atendimento ou a equipe pode encerrá-lo.'],
+    jaFechando:      ['info',   'Este atendimento já está sendo encerrado.'],
+    naoRemoverAutor: ['alerta', 'Quem abriu o atendimento não pode perder o acesso.'],
+    naoAdicionarBot: ['alerta', 'Bots não podem entrar no atendimento.'],
+  },
+
+  // ─── Verificação de inscrito no YouTube ──────────────────────────────────
+  youtube: {
+    // Painel
+    painelTitulo:    'Verificação de inscrito',
+    painelSubtitulo: canal => `Comprove que você é inscrito no canal **${canal}** e receba o cargo de Inscrito na hora.`,
+    comoFuncionaTitulo: 'Como funciona',
+    comoFunciona: (nome, url) => [
+      `Inscreva-se no canal [${nome}](${url})`,
+      'Tire um print mostrando o canal e o botão **Inscrito**',
+      'Clique em **Verificar inscrição** e envie o print',
+      'A análise é automática e o cargo sai na hora',
+    ],
+    dicasTitulo: 'Dicas para o print',
+    dicas: mb => [
+      'Mostre o **nome do canal** e o botão **Inscrito** na mesma imagem',
+      'Vale print do celular ou do computador, sem cortes nem edições',
+      `PNG, JPG ou WEBP, até ${mb} MB`,
+    ],
+    botaoVerificar: 'Verificar inscrição',
+    botaoCanal:     'Abrir canal',
+    rodape:         'Verificação automática',
+    painelCriado:   'Painel de verificação criado!',
+    // Formulário
+    modalTitulo:    'Verificar inscrição',
+    modalTexto:     nome => `Envie um print da tela mostrando que você está **inscrito** no canal **${nome}**.`,
+    modalCampo:     'Print da inscrição',
+    modalDescricao: mb => `PNG, JPG ou WEBP, até ${mb} MB.`,
+    // Resultado
+    analisandoTitulo: 'Analisando comprovante...',
+    analisando:       'Isso costuma levar poucos segundos.',
+    aprovadoTitulo:   'Inscrição verificada!',
+    aprovado:         cargoId => `Você recebeu o cargo <@&${cargoId}>. Obrigado por se inscrever!`,
+    recusadoTitulo:   'Não consegui confirmar sua inscrição',
+    recusado:         motivo => `**Motivo:** ${motivo}`,
+    semMotivo:        'A análise não explicou o motivo. Envie um print mais nítido, mostrando o canal e o botão Inscrito.',
+    tenteDeNovo:      seg => `Você pode tentar de novo em ${seg} segundos, com um novo print.`,
+    // Revisão manual (zona cinza)
+    emRevisaoTitulo:  'Seu print foi para a equipe',
+    emRevisaoTexto:   'A análise automática não teve certeza suficiente, então alguém da equipe vai conferir seu print. ' +
+                      'Você recebe o resultado por DM.\n-# Mantenha as mensagens diretas do servidor abertas para receber a resposta.',
+    revisaoStaff:     conf => `A IA viu a inscrição sem sinal de fraude, mas com confiança de **${conf}** (abaixo do mínimo para aprovar sozinha). Confira o print e decida.`,
+    botaoAprovar:     'Aprovar',
+    botaoRecusar:     'Recusar',
+    recusaModalTitulo:  'Recusar verificação',
+    recusaModalCampo:   'Motivo (a pessoa recebe por DM)',
+    recusaModalExemplo: 'Ex.: o print não mostra o botão Inscrito',
+    dmRevisaoAprovada:  cargo => `A equipe conferiu seu print e confirmou a inscrição. Você recebeu o cargo **${cargo}**. Obrigado por se inscrever!`,
+    dmRevisaoRecusada:  motivo => `A equipe conferiu seu print e não conseguiu confirmar a inscrição.${motivo ? `\n**Motivo:** ${motivo}` : ''}\n` +
+                        '-# Você pode tentar de novo com um print novo, mostrando o nome do canal e o botão Inscrito.',
+    decisaoAprovada:  staffId => `✅ Aprovado por <@${staffId}>`,
+    decisaoRecusada:  (staffId, motivo) => `❌ Recusado por <@${staffId}>${motivo ? `: ${motivo}` : ''}`,
+    // Avisos [tipo, texto, próximo passo]
+    jaVerificado:   ['sucesso', 'Você já é um inscrito verificado!'],
+    cargoDevolvido: cargoId => ['sucesso', `Você já tinha sido verificado. Devolvi o cargo <@&${cargoId}>.`],
+    cooldown:       seg => ['alerta', `Aguarde ${seg} segundos para tentar de novo.`],
+    emAnalise:      ['info',  'Seu print anterior ainda está em análise.', 'Aguarde o resultado.'],
+    emRevisao:      ['info',  'Seu print está com a equipe para revisão.', 'Você recebe o resultado por DM.'],
+    revisaoDecidida: ['info', 'Esta verificação já foi decidida.'],
+    soStaff:        ['erro',  'Só a equipe pode decidir as verificações.'],
+    indisponivel:   ['erro',  'A verificação está indisponível no momento.', 'Tente de novo mais tarde.'],
+    tipoInvalido:   ['erro',  'Envie uma imagem PNG, JPG ou WEBP.'],
+    grandeDemais:   mb => ['erro', `A imagem passa de ${mb} MB.`, 'Envie um print menor.'],
+    ocupado:        seg => ['alerta', 'Muitas verificações acontecendo agora.', `Tente de novo em ${seg} segundos. Seu print não foi analisado, então não conta como tentativa.`],
+    erroAnalise:    ['erro',  'Não consegui analisar seu print agora.', 'Tente de novo em instantes.'],
+    erroCargo:      ['alerta', 'Sua inscrição foi confirmada, mas não consegui entregar o cargo.', 'A equipe já foi avisada e vai resolver.'],
   },
 };

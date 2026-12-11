@@ -17,7 +17,7 @@ const { consultarPagamento, cancelarPagamentoMP } = require('./mercadopago');
 const { registrarUsoCupom } = require('./cupons');
 const { registrarComissao } = require('./comissoes');
 const { tentarEntrega } = require('./entrega');
-const { Cores, TEMPO_FECHAR_CANAL_FALHA_SEG } = require('../../shared/constants');
+const { Cores, TEMPO_FECHAR_CANAL_FALHA_SEG, LEMBRETE_PIX_MIN } = require('../../shared/constants');
 
 const pagamentoAbertoDoCanal = canalId =>
   Object.values(pagamentos()).find(r => r.canalId === canalId && STATUS_ABERTOS.has(r.status));
@@ -89,6 +89,19 @@ async function processarAprovado(reg) {
   await tentarEntrega(reg);
 }
 
+/**
+ * Pix perto de expirar: avisa o cliente no carrinho, com menção (uma vez só).
+ * O aviso some junto com o canal quando a compra termina.
+ */
+async function lembrarPix(reg) {
+  const falta = reg.expiraEm - Date.now();
+  if (!LEMBRETE_PIX_MIN || reg.lembrado || falta <= 0 || falta > LEMBRETE_PIX_MIN * 60_000) return;
+  reg.lembrado = true;
+  salvarPagamentos();
+  const canal = await buscarCanal(reg.canalId);
+  await canal?.send(telas.lembretePix(reg)).catch(() => {});
+}
+
 /** Verifica todos os Pix pendentes. Roda a cada POLL_INTERVAL_SEG. */
 let verificandoTodos = false;
 async function verificarPendentes() {
@@ -96,7 +109,10 @@ async function verificarPendentes() {
   verificandoTodos = true;
   try {
     const pendentes = Object.values(pagamentos()).filter(r => r.status === 'pendente' && !r.gratis);
-    for (const reg of pendentes) await verificarPagamento(reg.id);
+    for (const reg of pendentes) {
+      await verificarPagamento(reg.id);
+      if (reg.status === 'pendente') await lembrarPix(reg);
+    }
   } catch (e) {
     console.error('[Vendas/Pix] Erro na verificação:', e.message);
   } finally {

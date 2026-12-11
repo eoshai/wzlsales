@@ -1,0 +1,229 @@
+// modules/telas/tickets.js
+// Telas do suporte: painel, cartão do atendimento, gerenciar, encerrar,
+// avaliação na DM e post no canal de avaliações.
+// Os emojis são lidos na hora (podem ter sido trocados pela reserva ao ligar).
+const {
+  MessageFlags, StringSelectMenuBuilder, StringSelectMenuOptionBuilder, UserSelectMenuBuilder,
+  ModalBuilder, TextInputBuilder, TextInputStyle,
+} = require('discord.js');
+const { EMOJIS, MARCA } = require('../../shared/theme');
+const TX = require('../../shared/textos');
+const { MOTIVOS_TICKET, MOTIVOS_FECHAMENTO } = require('../../shared/constants');
+const { ID } = require('../ids');
+const { reais, botao, linha, botaoLink, linkCanal, texto, cartao, mensagemV2, ButtonStyle } = require('../ui');
+
+const T = TX.tickets;
+const PRIVADO = MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral;
+
+const nomeMotivo = (lista, id) => lista.find(m => m.id === id)?.nome ?? id;
+
+const menuOpcoes = (customId, placeholder, lista) => new StringSelectMenuBuilder()
+  .setCustomId(customId)
+  .setPlaceholder(placeholder)
+  .addOptions(lista.map(m => {
+    const o = new StringSelectMenuOptionBuilder().setLabel(m.nome).setValue(m.id);
+    if (m.descricao) o.setDescription(m.descricao.slice(0, 100));
+    if (m.emoji)     o.setEmoji(m.emoji);
+    return o;
+  }));
+
+// ─── Painel ────────────────────────────────────────────────────────────────
+// Sem barra de cor; categorias em lista (o emoji de cada uma fica só no menu).
+function telaPainelTickets() {
+  const categorias = MOTIVOS_TICKET.map(m => `- **${m.nome}** — ${m.descricao}`).join('\n');
+  return mensagemV2(cartao({
+    cor:    null,
+    titulo: `${EMOJIS.ticket} ${T.painelTitulo}`,
+    intro:  T.painelSubtitulo,
+    blocos: [null, `### ${T.categoriasTitulo}\n${categorias}`, `-# ${T.painelNota}`],
+    botoes: [linha(menuOpcoes(ID.TICKET_ABRIR, T.placeholder, MOTIVOS_TICKET))],
+    rodape: T.rodape,
+  }));
+}
+
+/** Resposta privada a quem abriu: link para o canal. */
+const ticketCriado = (guildId, canalId) => mensagemV2(cartao({
+  cor:    null,
+  blocos: [`${EMOJIS.checkmark} ${T.criado(`<#${canalId}>`)}`],
+  botoes: [linha(botaoLink(linkCanal(guildId, canalId), T.botaoIr, EMOJIS.ticket))],
+}), { flags: PRIVADO });
+
+// ─── Dentro do atendimento ─────────────────────────────────────────────────
+/** Últimas compras do membro (tickets de "Problema com compra"). */
+function blocoCompras(compras) {
+  if (!compras.length) return `🧾 **${T.comprasTitulo}**\n-# ${T.semCompras}`;
+  const linhas = compras.map(c => [
+    c.numero ? `nº ${c.numero}` : T.compraSemNumero,
+    `**${c.produto}**`,
+    c.valor ? reais(c.valor) : T.compraGratis,
+    `<t:${Math.floor(c.data / 1000)}:d>`,
+    T.statusCompra[c.status] ?? c.status,
+  ].join(' · '));
+  return `🧾 **${T.comprasTitulo}**\n${linhas.map(l => `- ${l}`).join('\n')}\n-# ${T.comprasNota}`;
+}
+
+// Boas-vindas e os dados num bloco só; botões Atender / Gerenciar / Encerrar.
+function cartaoTicket(t) {
+  const motivo = MOTIVOS_TICKET.find(m => m.id === t.motivo);
+  const segundos = Math.floor(t.abertoEm / 1000);
+  const dados = [
+    `📂 **${T.categoria}:** ${motivo ? `${motivo.emoji ?? ''} ${motivo.nome}`.trim() : t.motivo}`,
+    `👤 **${T.atendente}:** ${t.staffId ? `<@${t.staffId}>` : T.aguardando}`,
+    `🕒 **${T.abertoEm}:** <t:${segundos}:R> · <t:${segundos}:f>`,
+  ].join('\n');
+  const blocos = [null, dados];
+  if (t.compras) blocos.push(null, blocoCompras(t.compras));
+  return cartao({
+    cor:    null,
+    titulo: `${EMOJIS.ticket} ${T.titulo(t.numero)}`,
+    intro:  T.boasVindas(t.userId),
+    blocos,
+    botoes: [linha(
+      botao(ID.TICKET_ASSUMIR, t.staffId ? T.botaoAssumido : T.botaoAssumir, ButtonStyle.Primary)
+        .setEmoji(EMOJIS.atender).setDisabled(Boolean(t.staffId)),
+      botao(ID.TICKET_CONFIG, T.botaoConfig, ButtonStyle.Secondary).setEmoji(EMOJIS.config),
+      botao(ID.TICKET_FECHAR, T.botaoFechar, ButtonStyle.Danger).setEmoji(EMOJIS.cadeado),
+    )],
+    rodape: T.rodape,
+  });
+}
+
+/** Mensagem fixa do atendimento: menções (para notificar) + cartão. */
+const telaTicket = (t, cargosStaff) => mensagemV2(
+  [texto([`<@${t.userId}>`, ...cargosStaff.map(id => `<@&${id}>`)].join(' ')), cartaoTicket(t)],
+  { allowedMentions: { users: [t.userId], roles: cargosStaff } },
+);
+
+/** Aviso curto no canal do ticket (com quem deve ser notificado). */
+const avisoNoTicket = (conteudo, notificar = []) =>
+  mensagemV2(texto(conteudo), { allowedMentions: { users: notificar } });
+
+const telaConfig = () => mensagemV2(cartao({
+  cor:    null,
+  titulo: `${EMOJIS.config} ${T.configTitulo}`,
+  intro:  T.configSubtitulo,
+  botoes: [
+    linha(new UserSelectMenuBuilder().setCustomId(ID.TICKET_ADICIONAR).setPlaceholder(T.placeholderAdicionar)),
+    linha(new UserSelectMenuBuilder().setCustomId(ID.TICKET_REMOVER).setPlaceholder(T.placeholderRemover)),
+  ],
+}), { flags: PRIVADO });
+
+const telaFechar = () => mensagemV2(cartao({
+  cor:    null,
+  titulo: `${EMOJIS.cadeado} ${T.fecharTitulo}`,
+  intro:  T.fecharSubtitulo,
+  botoes:    [linha(menuOpcoes(ID.TICKET_MOTIVO, T.placeholderFechar, MOTIVOS_FECHAMENTO.filter(m => !m.oculto)))],
+}), { flags: PRIVADO });
+
+const telaFechando = () => mensagemV2(cartao({ cor: null, blocos: [`${EMOJIS.cadeado} **${T.fechando}**`] }));
+
+// ─── Avaliação (DM de quem abriu) ──────────────────────────────────────────
+// Mesmo fluxo da avaliação de compra, numa mensagem só que muda a cada clique:
+//   nota (1 a 5) → Comentar (formulário) | Enviar sem comentário → enviada
+// customId: tkav_<acao>_<nota>_<número>_<staffId|0>_<motivo do ticket>
+//   acao: e = nota escolhida, sim = abrir formulário, nao = sem comentário, m = formulário enviado
+const A = TX.avaliacao;
+const idAvaliacao = (acao, nota, t) => `${ID.TICKET_AVALIAR}${acao}_${nota}_${t.numero}_${t.staffId ?? 0}_${t.motivo}`;
+const estrelasTexto = n => EMOJIS.star.repeat(n);
+
+/** DM ao fechar: motivo do encerramento e as notas. */
+function dmEncerrado(t, motivoFechamento) {
+  const notas = [1, 2, 3, 4, 5].map(n => botao(idAvaliacao('e', n, t), String(n)).setEmoji(EMOJIS.star));
+  return mensagemV2(cartao({
+    titulo: T.avTitulo,
+    intro:  T.avPedido(t.numero),
+    blocos: [`-# ${T.avEncerramento(nomeMotivo(MOTIVOS_FECHAMENTO, motivoFechamento))}`],
+    botoes: [linha(...notas)],
+    rodape: T.avRodape,
+  }));
+}
+
+/** Depois da nota: Comentar ou Enviar sem comentário. */
+const avaliacaoEscolha = (t, nota) => mensagemV2(cartao({
+  titulo: T.avTitulo,
+  intro:  T.avPedido(t.numero).split('\n')[0],
+  blocos: [`**${A.suaNota(estrelasTexto(nota), nota)}**`, `-# ${A.perguntaComentario}`],
+  botoes: [linha(
+    botao(idAvaliacao('sim', nota, t), A.botaoComentar, ButtonStyle.Primary).setEmoji(EMOJIS.fala),
+    botao(idAvaliacao('nao', nota, t), A.botaoSemComentario),
+  )],
+  rodape: T.avRodape,
+}));
+
+const modalAvaliacaoTicket = (t, nota) => new ModalBuilder()
+  .setCustomId(idAvaliacao('m', nota, t))
+  .setTitle(A.modalTitulo)
+  .addComponents(linha(new TextInputBuilder()
+    .setCustomId('valor')
+    .setLabel(A.modalLabel)
+    .setPlaceholder(T.avModalExemplo)
+    .setStyle(TextInputStyle.Paragraph)
+    .setMaxLength(300)
+    .setRequired(true)));
+
+const avaliacaoEnviada = (nota, comentario) => mensagemV2(cartao({
+  titulo: A.enviadaTitulo,
+  intro:  A.enviada,
+  blocos: [`**${A.suaNota(estrelasTexto(nota), nota)}**`, comentario && `-# “${limparComentario(comentario)}”`].filter(Boolean),
+  rodape: MARCA.nome,
+}));
+
+// Crases quebrariam a formatação `...` das observações
+const limparComentario = c => c.replace(/`/g, "'").trim().slice(0, 300);
+
+/** Post no canal público de avaliações dos tickets (no estilo do de compra). */
+function avaliacaoPostTicket(usuario, t, nota, comentario) {
+  const obs = (comentario && limparComentario(comentario)) || A.semObservacoes;
+  const atendente = t.staffId ? `<@${t.staffId}>` : T.semAtendente;
+  return mensagemV2(cartao({
+    titulo: T.postTitulo(t.numero),
+    intro:  `**${A.postUsuario}:** <@${usuario.id}>\n**${EMOJIS.ticket} ${T.postAtendente}:** ${atendente}\n` +
+            `**${T.postMotivo}:** ${nomeMotivo(MOTIVOS_TICKET, t.motivo)}`,
+    thumb:  usuario.displayAvatarURL(),
+    blocos: [
+      `**${A.postNota}**\n${estrelasTexto(nota)} (${nota}/5)`,
+      `**${A.postObservacoes}**\n\`${obs}\``,
+    ],
+    rodape: MARCA.nome,
+  }));
+}
+
+// ─── Ranking semanal da staff ──────────────────────────────────────────────
+const MEDALHAS = ['🥇', '🥈', '🥉'];
+const nota1 = m => m.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const minutosTexto = ms => {
+  const min = Math.max(1, Math.round(ms / 60_000));
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`;
+};
+
+/**
+ * @param {object} r resultado de montarRanking(): { dias, inicio, total, semAtendente, notaGeral, staff: [...] }
+ * @param {boolean} privado resposta só para quem usou o comando
+ */
+function telaRanking(r, privado = false) {
+  const R = T.ranking;
+  const linhas = r.staff.slice(0, 15).map((s, i) => {
+    const partes = [`**${s.atendimentos}** ${R.atendimentos(s.atendimentos)}`];
+    if (s.notas) partes.push(`${EMOJIS.star} ${nota1(s.media)} (${s.notas})`);
+    if (s.resposta !== null) partes.push(`⏱️ ${minutosTexto(s.resposta)}`);
+    return `${MEDALHAS[i] ?? `**${i + 1}.**`} <@${s.id}> — ${partes.join(' · ')}`;
+  });
+  const resumo = [
+    `**${R.total}:** ${r.total}`,
+    r.notaGeral && `**${R.notaGeral}:** ${EMOJIS.star} ${nota1(r.notaGeral.media)} (${r.notaGeral.notas})`,
+    r.semAtendente && `**${R.semAtendente}:** ${r.semAtendente}`,
+  ].filter(Boolean).join('\n');
+  return mensagemV2(cartao({
+    titulo:    `🏆 ${R.titulo}`,
+    subtitulo: R.periodo(r.dias, Math.floor(r.inicio / 1000)),
+    blocos:    [linhas.length ? linhas.join('\n') : R.vazio, null, resumo, `-# ${R.legenda}`],
+    rodape:    T.rodape,
+  }), privado ? { flags: PRIVADO } : {});
+}
+
+module.exports = {
+  telaRanking,
+  nomeMotivo, telaPainelTickets, ticketCriado, telaTicket, avisoNoTicket,
+  telaConfig, telaFechar, telaFechando,
+  dmEncerrado, avaliacaoEscolha, modalAvaliacaoTicket, avaliacaoEnviada, avaliacaoPostTicket,
+};

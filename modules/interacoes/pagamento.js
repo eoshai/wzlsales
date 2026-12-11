@@ -54,6 +54,7 @@ async function handlePagar(interaction, produtoId) {
     valorOriginal: produto.valor,
     valorFinal:    preco.valorFinal,
     descontoTotal: preco.total,
+    promocao:      preco.promo ? preco.base : null, // preço promocional usado, se havia promoção
     cupomCodigo:   estado.cupomCodigo ?? null,
     staffId:       estado.staffId ?? null,
     codigoComissao: estado.codigoComissao ?? null,

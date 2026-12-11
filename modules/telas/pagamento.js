@@ -48,6 +48,12 @@ function telaPix(reg, cobranca) {
   }), { files });
 }
 
+/** Lembrete no carrinho: o Pix está perto de expirar (menciona o cliente). */
+const lembretePix = reg => mensagemV2(cartao({
+  titulo: TX.pix.lembreteTitulo,
+  blocos: [TX.pix.lembrete(reg.userId, Math.floor(reg.expiraEm / 1000))],
+}), { allowedMentions: { users: [reg.userId] } });
+
 // ═══════════════════════════════════════════════════════════════════════════
 // ESTADOS DA COMPRA
 // Substituem a tela do carrinho. Todos cinza, exceto o cancelamento (vermelho).
@@ -124,6 +130,7 @@ function falhaEntrega(reg, motivo, comBotao = true) {
 
 module.exports = {
   telaPix,
+  lembretePix,
   estado,
   estadoClassico,
   aviso,

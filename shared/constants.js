@@ -23,7 +23,15 @@ module.exports = {
 
   // ─── Cargos ──────────────────────────────────────────────────────────────
   CARGO_NOTIFICACAO_ID: '1438261937635852488',
+  // Cliente nível 1: ganho na primeira compra
   CARGO_CLIENTE_ID: '1438261927141838920',
+  // Níveis seguintes, pelo total GASTO (vendas pagas, sem reembolsos). O
+  // cliente fica com todos os níveis que alcançou; num reembolso que o tira
+  // de um nível, o cargo sai. Rode /cliente niveis para aplicar a quem já comprou.
+  NIVEIS_CLIENTE: [
+    { nivel: 2, cargoId: '1580709440255172648', minimo: 150 },
+    { nivel: 3, cargoId: '1580709413243588761', minimo: 400 },
+  ],
   // Cargo que pode usar o comando /darp
   CARGO_DARP_ID: '1438261908783370341',
   // Cargo marcado quando uma entrega falha (ex.: cliente com DM fechada).
@@ -44,6 +52,8 @@ module.exports = {
   // ─── Pagamento (Pix) ─────────────────────────────────────────────────────
   PIX_EXPIRACAO_SEG: 600,
   POLL_INTERVAL_SEG: 5,
+  // Quantos minutos antes de o Pix expirar o cliente é lembrado no carrinho (0 = desliga)
+  LEMBRETE_PIX_MIN: 2,
   VALOR_MINIMO_CUPOM: 1.00,
   // Desconto padrão de um código de comissão novo (dá para mudar por código no /codigo criar)
   DESCONTO_CODIGO_COMISSAO: 5,
@@ -54,6 +64,10 @@ module.exports = {
   // ─── Estoque ─────────────────────────────────────────────────────────────
   // Avisa no log da staff quando o estoque de um produto chega a este número
   ESTOQUE_ALERTA: 3,
+
+  // ─── Avaliações das compras ──────────────────────────────────────────────
+  // A nota média aparece no carrinho a partir deste número de avaliações
+  MINIMO_AVALIACOES_MEDIA: 1,
 
   // ─── Cupom de agradecimento pela avaliação ───────────────────────────────
   // Quem avalia uma compra ganha um cupom pessoal, de uso único, na DM.
@@ -84,6 +98,64 @@ module.exports = {
   MONITOR_RAM_MIN: 10,
   // Acima disto (RSS, em MB) a staff é avisada no log, no máximo 1x por hora
   ALERTA_RAM_MB: 90,
+
+  // ─── Tickets (/ticket painel) ────────────────────────────────────────────
+  CATEGORIA_TICKETS_ID: '1579575866390880327',
+  // Transcripts, aberturas, fechamentos e avaliações dos atendimentos
+  LOG_TICKETS_ID: '1438262078472458366',
+  // Canal PÚBLICO onde as avaliações dos atendimentos são postadas
+  AVALIACOES_TICKET_ID: '1580699198884683806',
+  // Cargos que enxergam e atendem os tickets (são marcados na abertura)
+  CARGOS_STAFF_TICKET: ['1416913194169012384'],
+  // Chat da staff: ranking semanal do suporte e revisão manual do YouTube
+  CANAL_STAFF_ID: '1579579848559566858',
+  // Categorias do menu do painel. O `id` fica salvo no ticket: não mude o de uma categoria existente.
+  MOTIVOS_TICKET: [
+    { id: 'duvidas',   emoji: '💬', nome: 'Dúvidas gerais',       descricao: 'Perguntas sobre a loja, os produtos ou o servidor' },
+    { id: 'compras',   emoji: '🛒', nome: 'Problema com compra',  descricao: 'Pagamento, entrega ou acesso a um produto' },
+    { id: 'denuncias', emoji: '🚨', nome: 'Denúncia',             descricao: 'Relate um membro ou uma situação à moderação' },
+    { id: 'outros',    emoji: '📌', nome: 'Outros assuntos',      descricao: 'Parcerias, sugestões e o que mais precisar' },
+  ],
+  MOTIVOS_FECHAMENTO: [
+    { id: 'resolvido',    emoji: '✅', nome: 'Problema resolvido' },
+    { id: 'sem_resposta', emoji: '💤', nome: 'Membro não respondeu' },
+    { id: 'duplicado',    emoji: '📑', nome: 'Atendimento repetido' },
+    { id: 'outro',        emoji: '📌', nome: 'Outro motivo' },
+    // oculto: usado só pelo bot, não aparece no menu de encerrar
+    { id: 'inatividade',  emoji: '⌛', nome: 'Sem mensagens por 24h', oculto: true },
+  ],
+  // Na categoria "compras", o cartão do atendimento mostra as últimas compras do membro
+  MOTIVO_TICKET_COMPRAS: 'compras',
+  COMPRAS_NO_TICKET: 3,
+  // Atendimento sem nenhuma mensagem por este tempo é encerrado sozinho;
+  // o membro é avisado AVISO_INATIVIDADE_TICKET_H antes (0 = não fecha nunca)
+  INATIVIDADE_TICKET_H: 24,
+  AVISO_INATIVIDADE_TICKET_H: 1,
+  // Ranking semanal da staff no CANAL_STAFF_ID: dia (0 = domingo) e hora de Brasília
+  RANKING_DIA_SEMANA: 0,
+  RANKING_HORA: 20,
+  // Espera antes de apagar o canal de um ticket fechado
+  TEMPO_FECHAR_TICKET_SEG: 5,
+  // Máximo de mensagens no transcript (as mais antigas além disso ficam de fora)
+  LIMITE_TRANSCRIPT: 2000,
+
+  // ─── Verificação de inscrito no YouTube (/youtube painel) ───────────────
+  LOG_YOUTUBE_ID: '1463653406127423509',
+  CARGO_INSCRITO_ID: '1438261929964474560',
+  CANAL_YOUTUBE: { nome: 'Shai WZL', handle: '@shaiwzl', url: 'https://www.youtube.com/@shaiwzl' },
+  // Espera entre duas tentativas da mesma pessoa
+  COOLDOWN_VERIFICACAO_SEG: 60,
+  // Confiança mínima da IA para entregar o cargo (0 a 1)
+  CONFIANCA_MINIMA: 0.8,
+  TAMANHO_MAX_PRINT_MB: 10,
+  // Plano gratuito da Groq: ~8 mil tokens/min; cada print gasta ~2,7 mil → 3 por minuto
+  GROQ_POR_MINUTO: 3,
+  // Quantas verificações podem esperar na fila; além disso, a pessoa tenta mais tarde
+  GROQ_FILA_MAX: 5,
+  // Zona cinza: a IA viu a inscrição sem sinal de fraude, mas com confiança
+  // entre este valor e CONFIANCA_MINIMA. Esses prints vão para a staff decidir
+  // no CANAL_STAFF_ID, com botões Aprovar e Recusar. null desliga.
+  CONFIANCA_REVISAO: 0.6,
 
   // ─── Donos (acesso aos comandos de admin) ────────────────────────────────
   OWNER_IDS: new Set([BigInt('905874224437157959')]),

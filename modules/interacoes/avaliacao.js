@@ -3,6 +3,7 @@
 const telas = require('../telas');
 const { ehV2 } = require('../ui');
 const { buscarProduto } = require('../dados/armazenamento');
+const { registrarNota } = require('../dados/avaliacoes');
 const { buscarCanal } = require('../nucleo/discord');
 const { cupomDeAgradecimento } = require('../servicos/cupons');
 const { AVALIACOES_ID } = require('../../shared/constants');
@@ -38,6 +39,7 @@ async function handleAvaliacao(interaction) {
 
   // acao === 'nao' ou 'm'
   const comentario = acao === 'm' ? interaction.fields.getTextInputValue('valor') : null;
+  registrarNota(parseInt(prodId, 10), interaction.user.id, estrelas, numero); // nota média do produto
   const presente   = novo ? cupomDeAgradecimento(interaction.user.id, numero) : null;
   await interaction.update(novo ? telas.avaliacaoEnviada(estrelas, comentario, presente) : telas.avaliacaoEnviadaClassica());
   await postarAvaliacao(guildId, interaction.user, produto, estrelas, comentario, numero);

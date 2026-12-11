@@ -24,8 +24,9 @@ const {
  * @param {string|null}            o.cargo        nome do cargo entregue (tipo cargo)
  * @param {string|null}            o.chave        chave entregue (tipo chave)
  * @param {boolean}                o.cargoCliente o cargo de Cliente foi dado de verdade
+ * @param {string|null}            o.nivel        nome do cargo de nível que a compra liberou
  */
-function comprovante(reg, produto, { anexo = null, cargo = null, chave = null, cargoCliente = false } = {}) {
+function comprovante(reg, produto, { anexo = null, cargo = null, chave = null, cargoCliente = false, nivel = null } = {}) {
   const logo = midiaMarca('logo');
   const T = TX.entrega;
   const detalhes = [
@@ -36,7 +37,7 @@ function comprovante(reg, produto, { anexo = null, cargo = null, chave = null, c
   ].filter(Boolean).join('\n');
 
   const blocos = [detalhes];
-  const extras = [cargo && T.cargoEntregue(cargo), cargoCliente && T.cargoCliente].filter(Boolean);
+  const extras = [cargo && T.cargoEntregue(cargo), cargoCliente && T.cargoCliente, nivel && T.subiuNivel(nivel)].filter(Boolean);
   if (extras.length) blocos.push(extras.join('\n'));
   if (chave) blocos.push(null, `**${T.chaveEntregue}**\n\`\`\`${chave.replace(/`/g, "'")}\`\`\``);
   if (anexo) blocos.push(null, T.arquivoAbaixo, arquivoNoCartao(anexo));
@@ -64,6 +65,22 @@ function dmDarp(produto, anexo) {
     intro:  TX.darp.dm(produto.nome),
     thumb:  logo?.url,
     blocos: [arquivoNoCartao(anexo)],
+    rodape: MARCA.nome,
+  }), { files: [logo?.arquivo, anexo].filter(Boolean) });
+}
+
+/** DM com a nova versão de um produto já comprado (/produto atualizar). */
+function dmAtualizacao(produto, anexo, novidades = null) {
+  const logo = midiaMarca('logo');
+  const U = TX.atualizacao;
+  const blocos = [];
+  if (novidades) blocos.push(`**${U.novidades}**\n${novidades}`);
+  blocos.push(null, U.arquivoAbaixo, arquivoNoCartao(anexo));
+  return mensagemV2(cartao({
+    titulo: U.titulo(produto.nome),
+    intro:  U.intro(produto.nome),
+    thumb:  logo?.url,
+    blocos,
     rodape: MARCA.nome,
   }), { files: [logo?.arquivo, anexo].filter(Boolean) });
 }
@@ -186,6 +203,7 @@ function dmReembolso(venda, motivo = null) {
 module.exports = {
   comprovante,
   dmDarp,
+  dmAtualizacao,
   anuncioVenda,
   avaliacaoPedido,
   avaliacaoEscolha,

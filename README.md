@@ -20,6 +20,15 @@ Bot de loja para Discord com pagamento por **Pix (Mercado Pago)** e **entrega au
 - **Anúncio público** de cada venda e **log privado** completo para a staff.
 - **À prova de reinício**: Pix em andamento e entregas pendentes continuam depois que o bot reinicia, sem cobrar nem entregar duas vezes.
 - **Nova tentativa de entrega**: se a DM do cliente estiver fechada, o pagamento fica garantido e ele tenta de novo com um botão.
+- **Suporte (tickets)**: painel com menu de categorias, canal privado por membro (um por vez), botões Atender / Gerenciar (dar e tirar acesso) / Encerrar com motivo, transcript em HTML no log e avaliação do atendimento na DM, postada num canal público.
+- **Verificação de inscrito no YouTube**: o membro envia um print por formulário, uma IA de visão (Groq) confere se ele está inscrito no canal e o cargo de Inscrito sai na hora. Casos duvidosos vão para a staff aprovar ou recusar.
+- **Nota média** de cada produto no menu e na tela do produto, calculada com as avaliações das compras.
+- **Promoção com prazo** (`/produto promocao`): preço riscado no carrinho até a data, depois volta sozinho.
+- **Lembrete do Pix**: `LEMBRETE_PIX_MIN` minutos antes de expirar, o cliente é marcado no carrinho.
+- **Níveis de cliente**: nível 1 na primeira compra; níveis 2 e 3 pelo total gasto (`NIVEIS_CLIENTE`).
+- **Nova versão de produto** (`/produto atualizar`): troca o arquivo e manda a versão nova na DM de quem já comprou.
+- **Suporte ligado às vendas**: no ticket de "Problema com compra", o cartão já mostra as últimas compras do membro.
+- **Ranking semanal da staff** no chat da staff e encerramento automático de ticket parado por 24 h.
 
 ## Como funciona uma compra
 
@@ -35,7 +44,7 @@ Com um cupom de 100%, o botão vira **Resgatar** e a entrega é feita sem Pix.
 ## Requisitos
 
 - **Node.js 18** ou mais novo.
-- Um bot no [Discord Developer Portal](https://discord.com/developers/applications) com a intent **Server Members** ativada. A **Message Content** não é mais necessária: o bot só reage a botões, menus, formulários e comandos.
+- Um bot no [Discord Developer Portal](https://discord.com/developers/applications) com as intents **Server Members** e **Message Content** ativadas. A Message Content só é usada para o **transcript dos tickets** (o texto das mensagens vem vazio sem ela); o bot não recebe as mensagens do chat em tempo real, então ela não gasta RAM.
 - Uma conta no **Mercado Pago** com chave Pix cadastrada e uma aplicação em [Suas integrações](https://www.mercadopago.com.br/developers/panel/app).
 
 ## Instalação
@@ -52,6 +61,8 @@ npm start
 |---|---|
 | `DISCORD_TOKEN` | Token do bot (Developer Portal → sua aplicação → Bot → Reset Token) |
 | `MP_TOKEN` | Access Token do Mercado Pago. Use o de **produção** (`APP_USR-...`) para vender de verdade; o de teste começa com `TEST-` |
+| `GROQ_API_KEY` | Chave da API da Groq (console.groq.com → API Keys), usada na verificação de inscrito no YouTube. Sem ela, a verificação fica desligada |
+| `GROQ_VISION_MODEL` | Opcional. Modelo de visão da Groq (padrão: `qwen/qwen3.8-27b`) |
 
 O `.env` **nunca** vai para o git. Na hospedagem, configure essas variáveis no painel dela.
 
@@ -59,7 +70,8 @@ O `.env` **nunca** vai para o git. Na hospedagem, configure essas variáveis no 
 
 - O cargo do bot precisa ficar **acima** do cargo de Cliente e de qualquer cargo vendido como produto.
 - Permissões: **Gerenciar Canais**, **Gerenciar Cargos**, **Enviar Mensagens**, **Anexar Arquivos** e **Inserir Links**.
-- O bot precisa ver a categoria dos carrinhos e os canais de log, anúncio e avaliações.
+- O bot precisa ver a categoria dos carrinhos, a categoria dos tickets e os canais de log, anúncio e avaliações.
+- O cargo do bot precisa ficar **acima** do cargo de Inscrito (`CARGO_INSCRITO_ID`). Se não estiver, aparece um aviso no console ao ligar.
 
 ## Configuração
 
@@ -96,6 +108,13 @@ Toda a configuração fica em três arquivos da pasta `shared/`:
 | `TEMPO_INATIVIDADE_CARRINHO_MIN` / `AVISO_INATIVIDADE_MIN` | Carrinho sem cliques fecha após 15 min; o cliente é avisado 5 min antes |
 | `OWNER_IDS` | Donos: os únicos que usam os comandos de admin |
 | `MONITOR_RAM_MIN` / `ALERTA_RAM_MB` | De quanto em quanto tempo o uso de RAM vai para o console, e acima de quantos MB a staff é avisada |
+| `CATEGORIA_TICKETS_ID` / `LOG_TICKETS_ID` | Categoria onde os tickets são criados e canal dos transcripts |
+| `AVALIACOES_TICKET_ID` | Canal **público** onde as avaliações dos atendimentos são postadas |
+| `CARGOS_STAFF_TICKET` | Cargos que enxergam, assumem e fecham tickets (são marcados na abertura) |
+| `MOTIVOS_TICKET` / `MOTIVOS_FECHAMENTO` | Categorias do menu de abertura e motivos de encerramento (nome, emoji e descrição) |
+| `CARGO_INSCRITO_ID` / `CANAL_YOUTUBE` / `LOG_YOUTUBE_ID` | Cargo entregue, canal conferido pela IA e log das verificações (com o print) |
+| `COOLDOWN_VERIFICACAO_SEG` / `CONFIANCA_MINIMA` | Espera entre tentativas e confiança mínima da IA para entregar o cargo |
+| `GROQ_POR_MINUTO` / `GROQ_FILA_MAX` | Limite de análises por minuto (plano gratuito: 3) e tamanho da fila de espera |
 
 ### Visual
 
@@ -118,6 +137,8 @@ Os comandos de admin ficam agrupados por assunto: digite `/produto` e o Discord 
 | `/vendas reembolsar` | Devolve o dinheiro de uma venda (pelo nº do pedido ou ID do pagamento) |
 | `/produto adicionar` | Cadastra um produto: nome, valor, tipo (Arquivo, Cargo ou Chave), arquivo ou cargo, emoji, descrição, imagem e estoque. Sem `arquivo:`/`cargo:`, abre um formulário para enviar o arquivo ou escolher o cargo |
 | `/produto editar` | Edita qualquer campo de um produto. `descricao:-` apaga a descrição; `remover_imagem` tira a imagem |
+| `/produto atualizar` | Troca o arquivo e manda a nova versão (com `novidades:` opcional) na DM de quem comprou, um por vez; o resumo vai para o log |
+| `/produto promocao` | `preco:` e `ate:` (`3d`, `12h`, `31/12 23:59`) colocam em promoção; `encerrar:` tira antes da hora |
 | `/produto deletar` | Remove um produto (e o arquivo dele, se ninguém mais usa) |
 | `/produto listar` | Lista os produtos, com estoque, e mostra quais estão indisponíveis |
 | `/estoque ver` | Mostra o estoque de um produto (para chaves, manda a lista em .txt) |
@@ -133,6 +154,12 @@ Os comandos de admin ficam agrupados por assunto: digite `/produto` e o Discord 
 | `/comissao pagar` | Marca as comissões de um staff como pagas (descontando estornos) e avisa ele por DM |
 | `/cliente bloquear` / `desbloquear` / `bloqueados` | Impede alguém de comprar / libera / lista |
 | `/ram` | Mostra o uso de memória do bot (RSS, heap) e o tamanho dos caches |
+| `/cliente niveis` | Dá os cargos de nível 2 e 3 a quem já comprou (use uma vez depois de atualizar o bot) |
+| `/cliente nivel` | Mostra quanto alguém gastou e quanto falta para o próximo nível |
+| `/ticket painel` | Envia o painel de tickets no canal atual |
+| `/ticket ranking` | Ranking da staff (padrão: últimos 7 dias), só para você |
+| `/youtube painel` | Envia o painel de verificação de inscrito no canal atual |
+| `/youtube resetar` | Tira a verificação de alguém (opcionalmente o cargo também) para ele verificar de novo |
 
 ### Staff e membros
 
@@ -214,6 +241,30 @@ Quem avalia uma compra (qualquer nota) recebe na mesma DM um cupom **pessoal** d
 - O bot **só registra** quanto cada um tem a receber (`/comissao ver`, `/minhascomissoes`); o pagamento é feito por fora. Depois de pagar, use `/comissao pagar` para zerar o saldo.
 - Venda reembolsada tem a comissão **estornada**.
 
+## Tickets
+
+1. Use `/ticket painel` no canal de suporte. O membro escolhe a categoria no menu e o bot cria `📩・suporte-0001` na `CATEGORIA_TICKETS_ID`, visível só para ele, para os `CARGOS_STAFF_TICKET` e para o bot. Cada membro pode ter **um atendimento aberto** por vez.
+2. **Atender**: só a equipe. O cartão passa a mostrar o responsável e o membro é avisado.
+3. **Gerenciar**: só a equipe. Menus para dar ou tirar o acesso de alguém ao canal.
+4. **Encerrar**: quem abriu ou a equipe, escolhendo o motivo. O transcript (HTML) vai para o `LOG_TICKETS_ID`, o membro recebe na DM a avaliação (nota de 1 a 5 e comentário opcional, como na avaliação de compra), que é postada no `AVALIACOES_TICKET_ID`, e o canal é apagado em `TEMPO_FECHAR_TICKET_SEG` segundos.
+
+Os tickets abertos ficam em `data/tickets.json`, então os botões continuam funcionando depois de reiniciar. Canal apagado na mão sai da lista sozinho.
+
+- **Problema com compra**: o cartão mostra as últimas `COMPRAS_NO_TICKET` compras do membro (nº do pedido, produto, valor, data e status: entregue, entrega falhou, reembolsada ou Pix aguardando).
+- **Inatividade**: sem nenhuma mensagem por `INATIVIDADE_TICKET_H` horas, o atendimento é encerrado (o membro é marcado `AVISO_INATIVIDADE_TICKET_H` hora antes; qualquer mensagem cancela). O bot confere a última mensagem do canal a cada 10 min, sem ler o chat.
+- **Ranking**: todo `RANKING_DIA_SEMANA` (0 = domingo) às `RANKING_HORA` h de Brasília, o bot posta no `CANAL_STAFF_ID` os atendimentos de cada um nos últimos 7 dias, a nota média e o tempo médio até clicar em Atender.
+
+## Verificação de inscrito no YouTube
+
+1. Use `/youtube painel`. O membro clica em **Verificar inscrição** e envia o print num formulário (só ele vê as respostas).
+2. O bot confere o arquivo (PNG, JPG ou WEBP, até `TAMANHO_MAX_PRINT_MB` MB) e manda à Groq **só o link** da imagem; ela não é baixada para a memória.
+3. A IA responde um JSON (`aprovado`, `canal_detectado`, `esta_inscrito`, `suspeita_fraude`, `confianca`, `motivo`). O cargo só sai se `aprovado` e `esta_inscrito` forem verdadeiros, sem suspeita de fraude e com `confianca` ≥ `CONFIANCA_MINIMA`.
+4. Aprovado: cargo entregue, registro em `data/youtube.json` e log com o print. Recusado: o membro vê o motivo e pode tentar de novo depois de `COOLDOWN_VERIFICACAO_SEG` segundos.
+
+- **Revisão manual (zona cinza)**: se a IA viu a inscrição, sem suspeita de fraude, mas com confiança entre `CONFIANCA_REVISAO` e `CONFIANCA_MINIMA`, o print vai para o `CANAL_STAFF_ID` com **Aprovar** e **Recusar** (com motivo). O membro recebe o resultado por DM e não envia outro print enquanto espera (a revisão vence em 72 h).
+- Quem já tem o cargo não consegue verificar de novo. Quem foi verificado e perdeu o cargo recebe de volta ao clicar, sem nova análise.
+- **Limite da Groq** (plano gratuito: ~8 mil tokens por minuto, cerca de 3 prints): o bot faz no máximo `GROQ_POR_MINUTO` análises por minuto, uma por vez, numa fila de até `GROQ_FILA_MAX` pessoas. Se a Groq responder 429, ele pausa pelo tempo do `retry-after` e avisa o membro, sem contar como tentativa.
+
 ## Dados (`data/`)
 
 O bot guarda tudo em arquivos JSON na pasta `data/`, que ele cria sozinho.
@@ -228,6 +279,10 @@ O bot guarda tudo em arquivos JSON na pasta `data/`, que ele cria sozinho.
 | `vendas.json` | Histórico **permanente** de vendas (relatório e reembolsos). Na primeira vez, é criado com as vendas dos últimos 30 dias do `pagamentos.json` |
 | `bloqueados.json` | Clientes bloqueados |
 | `loja.json` | Se as vendas estão paralisadas |
+| `tickets.json` | Tickets abertos e o contador do número (os fechados vão para o log, com o transcript) |
+| `youtube.json` | Quem já teve a inscrição no YouTube verificada e os prints em revisão |
+| `avaliacoes.json` | Notas das compras (base da nota média) |
+| `suporte_historico.json` | Atendimentos encerrados dos últimos 90 dias, só números e IDs (ranking da staff) |
 | `venda_counter.json` / `entregas_counter.json` | Contadores de carrinhos e de vendas |
 
 - **A pasta `data/` não vai para o git**: cada lugar onde o bot roda tem os próprios dados.
@@ -256,11 +311,12 @@ modules/
   nucleo/             Cliente, HTTP (fetch), logs da staff, datas, fila e monitor de RAM
   dados/              JSONs (armazenamento e histórico de vendas) e arquivos dos produtos
   servicos/           Regras: estoque, cupons, comissões, Mercado Pago, pagamentos,
-                      entrega, reembolsos, relatório, emojis e bloqueios
+                      entrega, reembolsos, relatório, emojis, bloqueios, tickets,
+                      transcript, Groq e verificação do YouTube
   carrinho/           Estado de cada carrinho, preço e fechamento por inatividade
   interacoes/         Botões, menus e formulários (rotas.js distribui para cada um)
   comandos/           Comandos de barra (/produto, /cupom, /vendas... com subcomandos)
-  telas/              Tudo o que o cliente vê (loja, pagamento, DMs)
+  telas/              Tudo o que o cliente vê (loja, pagamento, DMs, tickets, YouTube)
   ui.js               Peças de interface reutilizáveis (cartões, botões)
   ids.js              IDs dos botões (não mude: o painel já postado usa eles)
 shared/
@@ -282,4 +338,8 @@ data/               Dados do bot (fora do git)
 | Cargo não é entregue | Suba o cargo do bot acima do cargo vendido |
 | Cliente não recebe a DM | Ele precisa ativar **Mensagens diretas** do servidor e clicar em **Tentar novamente** no carrinho |
 | Bot responde duas vezes | Há duas cópias ligadas com o mesmo token: deixe só uma |
+| Transcript do ticket com mensagens vazias | Ligue a intent **Message Content** no Developer Portal |
+| Ticket não abre | Confira o `CATEGORIA_TICKETS_ID` e os `CARGOS_STAFF_TICKET` (o motivo aparece no log de tickets) |
+| "A verificação está indisponível" | Preencha a `GROQ_API_KEY` no `.env` |
+| "Muitas verificações acontecendo agora" | Limite da Groq (3 por minuto no plano gratuito). O bot pausa sozinho e libera em seguida |
 | Aviso "🧠 Uso de memória alto" no log | Use `/ram` para ver o uso; confira se a hospedagem está rodando com o `START` do `discloud.config` |

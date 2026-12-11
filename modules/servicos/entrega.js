@@ -11,6 +11,7 @@ const { logStaff, camposPagamento } = require('../nucleo/logs');
 const { filaArquivos } = require('../nucleo/fila');
 const { comTrava } = require('./travas');
 const { baixarEstoque } = require('./estoque');
+const { aplicarNiveis } = require('./niveis');
 const {
   Cores, CARGO_CLIENTE_ID, LOG_ENTREGAS_ID, TEMPO_FECHAR_CANAL_SEG,
 } = require('../../shared/constants');
@@ -66,6 +67,13 @@ async function entregarProduto(guild, usuario, reg) {
     ganhouCliente = await membro.roles.add(cargoCliente).then(() => true)
       .catch(e => { console.error('[Vendas] Erro ao dar cargo de cliente:', e.message); return false; });
   }
+  // Níveis 2 e 3 pelo total gasto (a venda já está no histórico). Só uma vez por pagamento.
+  let nivel = null;
+  if (!reg.niveisConferidos) {
+    const { ganhos } = await aplicarNiveis(membro).catch(() => ({ ganhos: [] }));
+    nivel = ganhos.at(-1)?.nome ?? null;
+    reg.niveisConferidos = true;
+  }
 
   const produto = buscarProduto(reg.produto.id);
   if (!produto) return 'O produto foi removido da loja depois da compra.';
@@ -81,7 +89,7 @@ async function entregarProduto(guild, usuario, reg) {
     baixarEstoque(produto, reg);
     reg.entregueEm ??= Date.now();
     // o cargo já foi entregue; a DM é só o comprovante
-    await usuario.send(telas.comprovante(reg, produto, { cargo: cargo.name, cargoCliente: ganhouCliente })).catch(() => {});
+    await usuario.send(telas.comprovante(reg, produto, { cargo: cargo.name, cargoCliente: ganhouCliente, nivel })).catch(() => {});
     return null;
   }
 
@@ -90,7 +98,7 @@ async function entregarProduto(guild, usuario, reg) {
     if (semEstoque) return semEstoque;
     reg.entregueEm ??= Date.now();
     try {
-      await usuario.send(telas.comprovante(reg, produto, { chave: reg.chave, cargoCliente: ganhouCliente }));
+      await usuario.send(telas.comprovante(reg, produto, { chave: reg.chave, cargoCliente: ganhouCliente, nivel }));
     } catch (e) {
       if (e.code === 50007) return DM_FECHADA;
       return `Erro ao enviar a chave por DM (${e.message}).`;
@@ -107,7 +115,7 @@ async function entregarProduto(guild, usuario, reg) {
 
     reg.entregueEm ??= Date.now();
     try {
-      await usuario.send(telas.comprovante(reg, produto, { anexo, cargoCliente: ganhouCliente }));
+      await usuario.send(telas.comprovante(reg, produto, { anexo, cargoCliente: ganhouCliente, nivel }));
     } catch (e) {
       if (e.code === 50007) return DM_FECHADA;
       return `Erro ao enviar o arquivo por DM (${e.message}).`;

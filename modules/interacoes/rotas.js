@@ -12,6 +12,8 @@ const { abrirCanalVenda, handleSelecionarProduto, handleModalCodigo, handleModal
 const { handlePagar, handleVerificar, handleCopiar, handleReentregar, handleCancelar } = require('./pagamento');
 const { handleAvaliacao } = require('./avaliacao');
 const { handleModalProduto } = require('./cadastroProduto');
+const tickets = require('./tickets');
+const { handleBotaoVerificar, handleModalVerificacao, handleRevisao } = require('./youtube');
 const { Cores, CATEGORIA_VENDAS_ID } = require('../../shared/constants');
 
 /**
@@ -43,10 +45,25 @@ const ROTAS = [
   [i => i.isButton() && i.customId.startsWith(ID.AVALIACAO),     handleAvaliacao],
   [i => i.isModalSubmit() && i.customId.startsWith(ID.AVALIACAO), handleAvaliacao],
   [i => i.isModalSubmit() && i.customId.startsWith(ID.MODAL_PRODUTO), handleModalProduto],
+  // Tickets
+  [i => i.isStringSelectMenu() && i.customId === ID.TICKET_ABRIR,  tickets.handleAbrirTicket],
+  [i => i.isButton() && i.customId === ID.TICKET_ASSUMIR,          tickets.handleAssumir],
+  [i => i.isButton() && i.customId === ID.TICKET_CONFIG,           tickets.handleConfig],
+  [i => i.isUserSelectMenu() && i.customId === ID.TICKET_ADICIONAR, i => tickets.handleMembro(i, true)],
+  [i => i.isUserSelectMenu() && i.customId === ID.TICKET_REMOVER,  i => tickets.handleMembro(i, false)],
+  [i => i.isButton() && i.customId === ID.TICKET_FECHAR,           tickets.handleFechar],
+  [i => i.isStringSelectMenu() && i.customId === ID.TICKET_MOTIVO, tickets.handleMotivoFechar],
+  [i => i.isButton() && i.customId.startsWith(ID.TICKET_AVALIAR),  tickets.handleAvaliarTicket],
+  [i => i.isModalSubmit() && i.customId.startsWith(ID.TICKET_AVALIAR), tickets.handleAvaliarTicket],
+  // Verificação de inscrito no YouTube
+  [i => i.isButton() && i.customId === ID.YT_VERIFICAR,            handleBotaoVerificar],
+  [i => i.isModalSubmit() && i.customId === ID.YT_MODAL,           handleModalVerificacao],
+  [i => i.isButton() && i.customId.startsWith(ID.YT_REVISAO),      handleRevisao],
+  [i => i.isModalSubmit() && i.customId.startsWith(ID.YT_REVISAO), handleRevisao],
 ];
 
 async function rotearInteracao(interaction) {
-  if (!interaction.isButton() && !interaction.isStringSelectMenu() && !interaction.isModalSubmit()) return;
+  if (!interaction.isButton() && !interaction.isStringSelectMenu() && !interaction.isUserSelectMenu() && !interaction.isModalSubmit()) return;
   const rota = ROTAS.find(([combina]) => combina(interaction));
   if (!rota) return;
   if (interaction.channel?.parentId === CATEGORIA_VENDAS_ID) marcarAtividade(interaction.channel);

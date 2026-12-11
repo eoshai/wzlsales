@@ -17,6 +17,19 @@ const ID = {
   REENTREGAR:     'reentregar_',         // + paymentId
   AVALIACAO:      'dmav_',               // <acao>_<estrelas>_<produtoId>_<guildId>_<numeroDaVenda>
   MODAL_PRODUTO:  'modal_produto_',      // + produtoId (arquivo/cargo do /produto adicionar)
+  // Tickets (o ticket é achado pelo canal; os botões não levam número)
+  TICKET_ABRIR:    'tk_abrir',           // menu do painel (valor = id do motivo)
+  TICKET_ASSUMIR:  'tk_assumir',
+  TICKET_CONFIG:   'tk_config',
+  TICKET_ADICIONAR:'tk_adicionar',       // menu de usuários
+  TICKET_REMOVER:  'tk_remover',         // menu de usuários
+  TICKET_FECHAR:   'tk_fechar',
+  TICKET_MOTIVO:   'tk_motivo_fechar',   // menu do motivo de encerramento
+  TICKET_AVALIAR:  'tkav_',              // <acao>_<nota>_<número>_<staffId|0>_<motivo> (DM)
+  // Verificação de inscrito no YouTube
+  YT_VERIFICAR:    'yt_verificar',
+  YT_MODAL:        'yt_modal',
+  YT_REVISAO:      'ytrev_',             // <a|r|m>_<userId>: Aprovar, Recusar e o formulário do motivo (chat da staff)
 };
 
 module.exports = { ID };

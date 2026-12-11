@@ -1,12 +1,14 @@
 // modules/comandos/clientes.js
-// /cliente bloquear | desbloquear | bloqueados
-const { EFEMERO, embed } = require('../ui');
+// /cliente bloquear | desbloquear | bloqueados | niveis | nivel
+const { EFEMERO, embed, reais } = require('../ui');
 const { gravar, bloqueados } = require('../dados/armazenamento');
-const { responder } = require('../nucleo/discord');
+const { responder, buscarMembro } = require('../nucleo/discord');
+const { esperar } = require('../nucleo/tempo');
+const { aplicarNiveis, compradores, totalGasto } = require('../servicos/niveis');
 const { logAdmin } = require('../nucleo/logs');
 const { bloquearUsuario } = require('../servicos/bloqueios');
 const { subcomando, grupo } = require('./base');
-const { Cores } = require('../../shared/constants');
+const { Cores, NIVEIS_CLIENTE } = require('../../shared/constants');
 
 const bloquear = subcomando(s => s
   .setName('bloquear')
@@ -47,6 +49,42 @@ async interaction => {
   await interaction.reply({ embeds: [embed(Cores.erro, 'Clientes bloqueados', linhas.join('\n').slice(0, 4096))], flags: EFEMERO });
 });
 
-const cliente = grupo('cliente', 'Bloqueio de clientes na loja (Admin)', [bloquear, desbloquear, listar]);
+const niveis = subcomando(s => s
+  .setName('niveis')
+  .setDescription('Dá os cargos de nível a quem já comprou (pelo total gasto)'),
+async interaction => {
+  await interaction.deferReply({ flags: EFEMERO });
+  const lista = compradores();
+  let subiram = 0, foraDoServidor = 0;
+  for (const userId of lista) {
+    const membro = await buscarMembro(interaction.guild, userId);
+    if (!membro) { foraDoServidor += 1; continue; }
+    const { ganhos } = await aplicarNiveis(membro);
+    if (ganhos.length) subiram += 1;
+    await esperar(0.3); // sem pressa: evita o limite de requisições do Discord
+  }
+  logAdmin(interaction, 'Níveis de cliente conferidos', { Compradores: lista.length, 'Ganharam cargo': subiram });
+  await interaction.editReply(`Conferi ${lista.length} comprador(es): ${subiram} ganharam cargo de nível` +
+    `${foraDoServidor ? ` e ${foraDoServidor} não estão mais no servidor` : ''}.`);
+});
+
+const nivel = subcomando(s => s
+  .setName('nivel')
+  .setDescription('Mostra quanto alguém já gastou e o nível de cliente')
+  .addUserOption(o => o.setName('usuario').setDescription('Membro').setRequired(true)),
+async interaction => {
+  const usuario = interaction.options.getUser('usuario');
+  const total   = totalGasto(usuario.id);
+  const atingidos = NIVEIS_CLIENTE.filter(n => total >= n.minimo);
+  const proximo   = NIVEIS_CLIENTE.find(n => total < n.minimo);
+  const linhas = [
+    `**Total gasto:** ${reais(total)}`,
+    `**Nível:** ${atingidos.length ? atingidos.at(-1).nivel : total > 0 ? 1 : 'nenhuma compra paga'}`,
+    proximo && `**Próximo:** nível ${proximo.nivel} (<@&${proximo.cargoId}>) faltando ${reais(proximo.minimo - total)}`,
+  ].filter(Boolean);
+  await interaction.reply({ embeds: [embed(Cores.padrao, `Cliente: ${usuario.username}`, linhas.join('\n'))], flags: EFEMERO });
+});
+
+const cliente = grupo('cliente', 'Bloqueio e níveis dos clientes (Admin)', [bloquear, desbloquear, listar, niveis, nivel]);
 
 module.exports = { cliente };

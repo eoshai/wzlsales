@@ -1,13 +1,16 @@
 // modules/comandos/produtos.js
-// /produto adicionar | editar | deletar | listar
+// /produto adicionar | editar | atualizar | promocao | deletar | listar
 const { EFEMERO, reais, lerReais, tipoLabel, embed } = require('../ui');
 const { gravar, produtos, buscarProduto, proximoIdProduto } = require('../dados/armazenamento');
 const {
   nomeDaUrl, resolverArquivoLocal, removerArquivoSeOrfao, vincularArquivo, vincularImagem, removerImagem,
 } = require('../dados/arquivos');
 const { responder } = require('../nucleo/discord');
+const { lerValidade, quando } = require('../nucleo/tempo');
 const { logAdmin } = require('../nucleo/logs');
 const { produtoDisponivel, estoqueLivre } = require('../servicos/estoque');
+const { promocaoAtiva } = require('../servicos/promocoes');
+const { emAndamento, avisarCompradores } = require('../servicos/atualizacoes');
 const { textoProdutoCriado, avisoCargoAcima, modalConteudoProduto } = require('../interacoes/cadastroProduto');
 const { subcomando, grupo, VALOR_INVALIDO } = require('./base');
 const { Cores } = require('../../shared/constants');
@@ -162,6 +165,79 @@ async interaction => {
   await interaction.editReply(`Produto \`${id}\` atualizado!${aviso}`);
 });
 
+const atualizar = subcomando(s => s
+  .setName('atualizar')
+  .setDescription('Troca o arquivo do produto e manda a nova versão na DM de quem já comprou')
+  .addIntegerOption(o => o.setName('id').setDescription('ID do produto').setRequired(true))
+  .addAttachmentOption(o => o.setName('arquivo').setDescription('Arquivo da nova versão').setRequired(true))
+  .addStringOption(o => o.setName('novidades').setDescription('O que mudou (aparece na DM)').setMaxLength(1000))
+  .addBooleanOption(o => o.setName('avisar').setDescription('Mandar para quem já comprou (padrão: sim)')),
+async interaction => {
+  const id      = interaction.options.getInteger('id');
+  const produto = buscarProduto(id);
+  if (!produto) return responder(interaction, `ID \`${id}\` não encontrado.`);
+  if (produto.tipo !== 'anexo') return responder(interaction, `**${produto.nome}** não é um produto de arquivo.`);
+  if (emAndamento(id)) return responder(interaction, 'A versão anterior ainda está sendo enviada aos compradores. Espere terminar (o resumo aparece no log).');
+  const arquivo   = interaction.options.getAttachment('arquivo');
+  const novidades = interaction.options.getString('novidades')?.trim() || null;
+  const avisar    = interaction.options.getBoolean('avisar') ?? true;
+  await interaction.deferReply({ flags: EFEMERO });
+
+  try { await vincularArquivo(produto, arquivo.url, arquivo.name); }
+  catch (e) { return interaction.editReply(`Não consegui baixar o arquivo: ${e.message}. Nada foi alterado para os compradores.`); }
+  produto.atualizadoEm = Date.now();
+  gravar('produtos', produtos());
+
+  const enviados = avisar ? avisarCompradores(produto, novidades, interaction.user.id) : 0;
+  logAdmin(interaction, 'Produto atualizado (nova versão)', {
+    Produto: `${produto.nome} (ID ${id})`, Arquivo: arquivo.name,
+    Compradores: avisar ? `${enviados} vão receber na DM` : 'não avisados', Novidades: novidades?.slice(0, 300),
+  });
+  await interaction.editReply(`Arquivo de **${produto.nome}** trocado por **${arquivo.name}**. Novas compras já recebem esta versão.\n` +
+    (!avisar ? 'Os compradores não foram avisados.'
+      : enviados ? `Enviando para **${enviados}** comprador(es), um por vez. O resumo aparece no log de vendas quando terminar.`
+      : 'Ninguém comprou este produto ainda, então não há quem avisar.'));
+});
+
+const promocao = subcomando(s => s
+  .setName('promocao')
+  .setDescription('Coloca um produto em promoção até uma data (ou encerra)')
+  .addIntegerOption(o => o.setName('id').setDescription('ID do produto').setRequired(true))
+  .addStringOption(o => o.setName('preco').setDescription('Preço promocional em R$ (ex.: 39,90)').setMaxLength(20))
+  .addStringOption(o => o.setName('ate').setDescription('Até quando: "3d", "12h" ou "31/12 23:59" (horário de Brasília)').setMaxLength(30))
+  .addBooleanOption(o => o.setName('encerrar').setDescription('Encerra a promoção agora')),
+async interaction => {
+  const id      = interaction.options.getInteger('id');
+  const produto = buscarProduto(id);
+  if (!produto) return responder(interaction, `ID \`${id}\` não encontrado.`);
+
+  if (interaction.options.getBoolean('encerrar')) {
+    if (!produto.promo) return responder(interaction, `**${produto.nome}** não está em promoção.`);
+    delete produto.promo;
+    gravar('produtos', produtos());
+    logAdmin(interaction, 'Promoção encerrada', { Produto: `${produto.nome} (ID ${id})`, 'Preço de volta': reais(produto.valor) });
+    return responder(interaction, `Promoção de **${produto.nome}** encerrada. Preço de volta a ${reais(produto.valor)}.`);
+  }
+
+  const textoPreco = interaction.options.getString('preco');
+  const textoAte   = interaction.options.getString('ate');
+  if (!textoPreco || !textoAte) return responder(interaction, 'Informe o **preco** promocional e **ate** quando vale (ou use `encerrar`).');
+  const valor = lerReais(textoPreco);
+  if (!valor) return responder(interaction, VALOR_INVALIDO);
+  if (valor >= produto.valor) return responder(interaction, `O preço promocional precisa ser menor que o normal (${reais(produto.valor)}).`);
+  const ate = lerValidade(textoAte);
+  if (!ate || ate <= Date.now()) return responder(interaction, 'Data inválida. Use um prazo como **3d** ou **12h**, ou uma data como **31/12 23:59**.');
+
+  produto.promo = { valor, ate, por: interaction.user.id };
+  gravar('produtos', produtos());
+  const pct = Math.round((1 - valor / produto.valor) * 100);
+  logAdmin(interaction, '🔥 Promoção criada', {
+    Produto: `${produto.nome} (ID ${id})`, Preço: `${reais(valor)} (de ${reais(produto.valor)}, ${pct}% off)`, Até: quando(ate),
+  });
+  await responder(interaction, `🔥 **${produto.nome}** por **${reais(valor)}** (${pct}% off) até ${quando(ate)}. ` +
+    'Depois disso o preço volta sozinho ao normal.');
+});
+
 const deletar = subcomando(s => s
   .setName('deletar')
   .setDescription('Remove um produto da loja')
@@ -192,15 +268,17 @@ async interaction => {
       : p.conteudo?.startsWith('http') ? ' 🔗' : '';
     const livre   = estoqueLivre(p);
     const estoque = !Number.isFinite(livre) ? '' : livre === 0 ? ' | 📦 **esgotado**' : ` | 📦 ${livre}`;
-    return `**[${p.id}]** ${emoji}${p.nome} — ${reais(p.valor)} | ${tipoLabel(p.tipo)}${estoque}${status}`;
+    const promo   = promocaoAtiva(p);
+    const preco   = promo ? `~~${reais(p.valor)}~~ 🔥 ${reais(promo.valor)} até <t:${Math.floor(promo.ate / 1000)}:d>` : reais(p.valor);
+    return `**[${p.id}]** ${emoji}${p.nome} — ${preco} | ${tipoLabel(p.tipo)}${estoque}${status}`;
   });
   await interaction.reply({
     embeds: [embed(Cores.aviso, 'Produtos cadastrados', linhas.join('\n').slice(0, 4096))
-      .setFooter({ text: '💾 arquivo local  🔗 URL (legado)  📦 estoque livre  ⚠️ sem arquivo/cargo, fora da loja' })],
+      .setFooter({ text: '💾 arquivo local  🔗 URL (legado)  📦 estoque livre  🔥 promoção  ⚠️ sem arquivo/cargo, fora da loja' })],
     flags: EFEMERO,
   });
 });
 
-const produto = grupo('produto', 'Gerencia os produtos da loja (Admin)', [adicionar, editar, deletar, listar]);
+const produto = grupo('produto', 'Gerencia os produtos da loja (Admin)', [adicionar, editar, atualizar, promocao, deletar, listar]);
 
 module.exports = { produto };

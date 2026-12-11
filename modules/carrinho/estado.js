@@ -6,8 +6,10 @@ const { produtos, buscarProduto } = require('../dados/armazenamento');
 const { imagemDoProduto } = require('../dados/arquivos');
 const { produtoDisponivel, estoqueLivre } = require('../servicos/estoque');
 const { emojiAcessivel } = require('../servicos/emojis');
+const { promocaoAtiva, precoBase } = require('../servicos/promocoes');
+const { mediaDoProduto } = require('../dados/avaliacoes');
 const {
-  CARGO_DESCONTO_ID, CARGO_DESCONTO_PERCENT, DESCONTO_MAXIMO_PERCENT,
+  CARGO_DESCONTO_ID, CARGO_DESCONTO_PERCENT, DESCONTO_MAXIMO_PERCENT, MINIMO_AVALIACOES_MEDIA,
 } = require('../../shared/constants');
 
 /** channelId -> { produtoId, codigoComissao, staffId, descontoComissao, cupomCodigo, descontoCupom } */
@@ -33,7 +35,8 @@ function produtoDoPasso(interaction, idNoBotao) {
 
 /**
  * Soma os descontos (Booster + código de comissão + cupom), limitados a
- * DESCONTO_MAXIMO_PERCENT. Só um cupom de 100% deixa o produto grátis.
+ * DESCONTO_MAXIMO_PERCENT, sobre o preço de vitrine (o promocional, se houver).
+ * Só um cupom de 100% deixa o produto grátis.
  */
 function calcularPreco(produto, estado, membro) {
   const partes = [];
@@ -43,23 +46,30 @@ function calcularPreco(produto, estado, membro) {
 
   const gratis = estado.descontoCupom >= 100;
   const total  = gratis ? 100 : Math.min(partes.reduce((s, p) => s + p.pct, 0), DESCONTO_MAXIMO_PERCENT);
-  const valorFinal = gratis ? 0 : Math.max(0.01, Math.round(produto.valor * (100 - total)) / 100);
-  return { partes, total, valorFinal, gratis };
+  const base   = precoBase(produto);
+  const valorFinal = gratis ? 0 : Math.max(0.01, Math.round(base * (100 - total)) / 100);
+  return { partes, total, base, valorFinal, gratis, promo: promocaoAtiva(produto) };
 }
 
 /** Emoji de produto que o bot não alcança derrubaria o menu: nesse caso, vai sem emoji. */
 const comEmojiValido = p =>
   (p.emoji_id && !emojiAcessivel(p.emoji_id) ? { ...p, emoji_id: null, emoji_raw: null } : p);
 
+/** O que as telas mostram além do produto: preço de vitrine, promoção e nota média. */
+function vitrine(p) {
+  const nota = mediaDoProduto(p.id);
+  return { precoAtual: precoBase(p), promo: promocaoAtiva(p), avaliacao: nota?.total >= MINIMO_AVALIACOES_MEDIA ? nota : null };
+}
+
 const telaMenuPara = (membro, marcar = false, pagina = 0) => telas.telaMenu(
-  produtos().filter(produtoDisponivel).map(p => ({ ...comEmojiValido(p), esgotado: estoqueLivre(p) === 0 })),
+  produtos().filter(produtoDisponivel).map(p => ({ ...comEmojiValido(p), ...vitrine(p), esgotado: estoqueLivre(p) === 0 })),
   { id: membro.id, nome: membro.displayName ?? membro.user?.username, booster: membro.roles.cache.has(CARGO_DESCONTO_ID) },
   marcar,
   pagina,
 );
 
 const telaProdutoPara = (produto, estado, membro, aviso = null) =>
-  telas.telaProduto({ ...produto, estoqueLivre: estoqueLivre(produto) },
+  telas.telaProduto({ ...produto, ...vitrine(produto), estoqueLivre: estoqueLivre(produto) },
     calcularPreco(produto, estado, membro), estado, imagemDoProduto(produto), aviso);
 
 module.exports = {

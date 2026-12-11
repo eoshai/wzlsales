@@ -127,7 +127,7 @@ function arquivoNoCartao(anexo) {
 /**
  * Cartão padrão da loja.
  * @param {object} o
- * @param {number}   [o.cor]        cor da barra lateral (padrão: cinza da loja)
+ * @param {number}   [o.cor]        cor da barra lateral (padrão: cinza da loja; null = sem barra)
  * @param {string}   [o.banner]     URL de imagem larga no topo
  * @param {string}   [o.titulo]     vira "## titulo"
  * @param {string}   [o.subtitulo]  vira "-# subtitulo" (texto pequeno)
@@ -138,7 +138,8 @@ function arquivoNoCartao(anexo) {
  * @param {Array}    [o.botoes]     ActionRows de botões/menus no fim do cartão
  */
 function cartao({ cor = Cores.loja, banner, titulo, subtitulo, intro, thumb, blocos = [], rodape, botoes = [] } = {}) {
-  const c = new ContainerBuilder().setAccentColor(cor);
+  const c = new ContainerBuilder();
+  if (cor !== null) c.setAccentColor(cor);
   if (banner) c.addMediaGalleryComponents(galeria(banner));
 
   // intro: texto normal logo abaixo do título (fica ao lado da miniatura)

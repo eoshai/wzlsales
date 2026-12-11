@@ -20,6 +20,7 @@ const { logStaff } = require('../nucleo/logs');
 const { comTrava } = require('./travas');
 const { MP_TOKEN, pagamentosAtualizados } = require('./mercadopago');
 const { bloquearUsuario } = require('./bloqueios');
+const { aplicarNiveis } = require('./niveis');
 const { Cores, BLOQUEAR_EM_CONTESTACAO } = require('../../shared/constants');
 
 const ORIGEM_REEMBOLSO = {
@@ -63,6 +64,15 @@ function aplicarReembolso(venda, { origem, motivo = null, porId = null, removerC
       }
     }
 
+    // Níveis de cliente: o total gasto caiu, então pode perder um nível
+    let niveisRemovidos = null;
+    const guildNivel  = bot().guilds.cache.get(venda.guildId);
+    const membroNivel = guildNivel && await buscarMembro(guildNivel, venda.userId);
+    if (membroNivel) {
+      const { perdidos } = await aplicarNiveis(membroNivel, { remover: true }).catch(() => ({ perdidos: [] }));
+      niveisRemovidos = perdidos.map(p => p.nome).join(', ') || null;
+    }
+
     let bloqueado = false;
     if (origem === 'contestacao' && BLOQUEAR_EM_CONTESTACAO && !bloqueados()[venda.userId]) {
       bloquearUsuario(venda.userId, `Contestação do pagamento ${venda.id}`, null);
@@ -91,6 +101,7 @@ function aplicarReembolso(venda, { origem, motivo = null, porId = null, removerC
       Por:       porId && `<@${porId}>`,
       Comissão:  comissao && `${reais(comissao.valor)} estornada`,
       'Cargo removido': cargoRemovido,
+      'Nível removido': niveisRemovidos,
       'Cliente avisado': origem !== 'contestacao' ? (avisado ? 'Sim, por DM' : 'Não (DM fechada)') : null,
     }, notas || null);
 

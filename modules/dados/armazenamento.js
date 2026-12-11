@@ -22,6 +22,14 @@ const ARQUIVOS = {
   vendas:     { arquivo: 'vendas.json',           padrao: null },
   bloqueados: { arquivo: 'bloqueados.json',       padrao: () => ({}) },
   loja:       { arquivo: 'loja.json',             padrao: () => ({ fechada: false }) },
+  // Tickets abertos (por canal) e o contador do número (#0077)
+  tickets:    { arquivo: 'tickets.json',          padrao: () => ({ contador: 0, abertos: {} }) },
+  // Quem já teve a inscrição no YouTube verificada e os prints em revisão da staff
+  youtube:    { arquivo: 'youtube.json',          padrao: () => ({ verificados: {}, pendentes: {} }) },
+  // Notas das compras (base da nota média de cada produto)
+  avaliacoes: { arquivo: 'avaliacoes.json',       padrao: () => ({}) },
+  // Atendimentos encerrados dos últimos 90 dias (ranking da staff)
+  suporte:    { arquivo: 'suporte_historico.json', padrao: () => ({ fechados: [], ultimoRanking: 0 }) },
 };
 
 fs.mkdirSync(PASTA_ARQUIVOS, { recursive: true });

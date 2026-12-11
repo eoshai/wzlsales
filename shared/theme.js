@@ -31,6 +31,11 @@ const EMOJIS = {
   atualizar: '<:conedesincronizaocircularbrancos:1579638356025802864>', // botão "Verificar agora"
   termos:    '<:pergaminho:1579636752317030610>',                       // botão "Termos" do painel
   suporte:   '<:suporte:1579637200440659978>',                          // botão "Suporte" do painel
+  ticket:    '<:yellowTicket:1580683290728472718>',                     // tickets
+  youtube:   '<:youtube:1579978239638769664>',                          // verificação de inscrito
+  checkmark: '<:checkmark:1580698231963390097>',                        // botão "Verificar inscrição", ticket criado, avaliação
+  config:    '⚙️',                                                       // botão "Gerenciar" do atendimento
+  atender:   '🙋',                                                       // botão "Atender" do atendimento
 };
 
 // ─── Reserva ───────────────────────────────────────────────────────────────
@@ -41,6 +46,7 @@ const EMOJIS = {
 const RESERVA = {
   star: '⭐', caixa: '📦', cadeado: '🔒', fala: '💬', upsell: '🛒', pix: '💠',
   cancelar: '✖️', staff: '🏷️', copiar: '📋', atualizar: '🔄', termos: '📜', suporte: '🎧',
+  ticket: '🎫', youtube: '▶️', checkmark: '✅',
 };
 
 // ─── Ícones de estado (usados nos avisos e status) ────────────────────────

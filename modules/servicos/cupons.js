@@ -18,6 +18,7 @@ const { gravar, cupons, pagamentos, buscarProduto } = require('../dados/armazena
 const { vendas, salvarVendas } = require('../dados/historico');
 const { logStaff } = require('../nucleo/logs');
 const { quando } = require('../nucleo/tempo');
+const { precoBase } = require('./promocoes');
 const {
   Cores, VALOR_MINIMO_CUPOM, CUPOM_AVALIACAO_PERCENT, CUPOM_AVALIACAO_DIAS,
 } = require('../../shared/constants');
@@ -51,7 +52,7 @@ function validarCupom(codigo, userId, produto) {
   }
 
   const minimo = Math.max(VALOR_MINIMO_CUPOM, cupom.valorMinimo ?? 0);
-  if (produto.valor < minimo) return { motivo: TX.avisos.cupomMinimo(reais(minimo)) };
+  if (precoBase(produto) < minimo) return { motivo: TX.avisos.cupomMinimo(reais(minimo)) };
   return { desconto: cupom.desconto };
 }
 
