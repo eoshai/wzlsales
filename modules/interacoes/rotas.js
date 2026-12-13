@@ -49,6 +49,7 @@ const ROTAS = [
   [i => i.isStringSelectMenu() && i.customId === ID.TICKET_ABRIR,  tickets.handleAbrirTicket],
   [i => i.isButton() && i.customId === ID.TICKET_ASSUMIR,          tickets.handleAssumir],
   [i => i.isButton() && i.customId === ID.TICKET_CONFIG,           tickets.handleConfig],
+  [i => i.isButton() && i.customId === ID.TICKET_EQUIPE,           tickets.handleEquipe],
   [i => i.isUserSelectMenu() && i.customId === ID.TICKET_ADICIONAR, i => tickets.handleMembro(i, true)],
   [i => i.isUserSelectMenu() && i.customId === ID.TICKET_REMOVER,  i => tickets.handleMembro(i, false)],
   [i => i.isButton() && i.customId === ID.TICKET_FECHAR,           tickets.handleFechar],

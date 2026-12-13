@@ -62,37 +62,54 @@ function blocoCompras(compras) {
   return `🧾 **${T.comprasTitulo}**\n${linhas.map(l => `- ${l}`).join('\n')}\n-# ${T.comprasNota}`;
 }
 
-// Boas-vindas e os dados num bloco só; botões Atender / Gerenciar / Encerrar.
+// Boas-vindas e os dados num bloco só; botões Atender / Gerenciar / Encerrar
+// (e "Falar com a equipe" enquanto a IA estiver respondendo).
+// t.triagem: o ticket abriu com a IA (fixo); t.ia: a IA ainda está respondendo.
 function cartaoTicket(t) {
   const motivo = MOTIVOS_TICKET.find(m => m.id === t.motivo);
   const segundos = Math.floor(t.abertoEm / 1000);
   const dados = [
     `📂 **${T.categoria}:** ${motivo ? `${motivo.emoji ?? ''} ${motivo.nome}`.trim() : t.motivo}`,
     `👤 **${T.atendente}:** ${t.staffId ? `<@${t.staffId}>` : T.aguardando}`,
+    t.triagem && `🔎 **${T.triagem}:** ${t.ia ? T.triagemIa : T.triagemEquipe}`,
     `🕒 **${T.abertoEm}:** <t:${segundos}:R> · <t:${segundos}:f>`,
-  ].join('\n');
+  ].filter(Boolean).join('\n');
   const blocos = [null, dados];
   if (t.compras) blocos.push(null, blocoCompras(t.compras));
   return cartao({
     cor:    null,
     titulo: `${EMOJIS.ticket} ${T.titulo(t.numero)}`,
-    intro:  T.boasVindas(t.userId),
+    intro:  t.triagem ? T.boasVindasIa(t.userId) : T.boasVindas(t.userId),
     blocos,
     botoes: [linha(
       botao(ID.TICKET_ASSUMIR, t.staffId ? T.botaoAssumido : T.botaoAssumir, ButtonStyle.Primary)
         .setEmoji(EMOJIS.atender).setDisabled(Boolean(t.staffId)),
       botao(ID.TICKET_CONFIG, T.botaoConfig, ButtonStyle.Secondary).setEmoji(EMOJIS.config),
       botao(ID.TICKET_FECHAR, T.botaoFechar, ButtonStyle.Danger).setEmoji(EMOJIS.cadeado),
+      ...(t.ia ? [botao(ID.TICKET_EQUIPE, T.botaoEquipe, ButtonStyle.Secondary).setEmoji(EMOJIS.atender)] : []),
     )],
     rodape: T.rodape,
   });
 }
 
-/** Mensagem fixa do atendimento: menções (para notificar) + cartão. */
-const telaTicket = (t, cargosStaff) => mensagemV2(
-  [texto([`<@${t.userId}>`, ...cargosStaff.map(id => `<@&${id}>`)].join(' ')), cartaoTicket(t)],
-  { allowedMentions: { users: [t.userId], roles: cargosStaff } },
-);
+/**
+ * Mensagem fixa do atendimento: menções (para notificar) + cartão. Com a IA
+ * na triagem, a staff não é marcada na abertura (só quando a IA chamar).
+ */
+function telaTicket(t, cargosStaff) {
+  const cargos = t.triagem ? [] : cargosStaff;
+  return mensagemV2(
+    [texto([`<@${t.userId}>`, ...cargos.map(id => `<@&${id}>`)].join(' ')), cartaoTicket(t)],
+    { allowedMentions: { users: [t.userId], roles: cargos } },
+  );
+}
+
+/** Chamada da staff no meio do atendimento (marca os cargos). */
+const chamadaEquipe = (conteudo, cargosStaff) =>
+  mensagemV2(texto(conteudo), { allowedMentions: { roles: cargosStaff } });
+
+/** Resposta da IA: texto simples (é assim que ela se reconhece no histórico). */
+const respostaIa = conteudo => ({ content: conteudo, allowedMentions: { parse: [] } });
 
 /** Aviso curto no canal do ticket (com quem deve ser notificado). */
 const avisoNoTicket = (conteudo, notificar = []) =>
@@ -223,7 +240,7 @@ function telaRanking(r, privado = false) {
 
 module.exports = {
   telaRanking,
-  nomeMotivo, telaPainelTickets, ticketCriado, telaTicket, avisoNoTicket,
+  nomeMotivo, telaPainelTickets, ticketCriado, telaTicket, avisoNoTicket, chamadaEquipe, respostaIa,
   telaConfig, telaFechar, telaFechando,
   dmEncerrado, avaliacaoEscolha, modalAvaliacaoTicket, avaliacaoEnviada, avaliacaoPostTicket,
 };

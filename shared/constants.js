@@ -139,6 +139,18 @@ module.exports = {
   // Máximo de mensagens no transcript (as mais antigas além disso ficam de fora)
   LIMITE_TRANSCRIPT: 2000,
 
+  // ─── IA no suporte (Groq, a mesma GROQ_API_KEY do YouTube) ──────────────
+  // Nos tickets de categorias fora desta lista, uma IA responde primeiro no
+  // chat e só marca a staff quando precisar. Nestas, a staff é marcada na hora.
+  // A IA lê as informações da loja em shared/faq-suporte.md e a lista de produtos.
+  MOTIVOS_SEM_IA: ['compras'],
+  // Depois de tantas respostas da IA no mesmo ticket, ela chama a staff
+  IA_TICKET_MAX_RESPOSTAS: 8,
+  // Quantas mensagens recentes do canal a IA lê para responder
+  IA_TICKET_HISTORICO: 14,
+  // Espera depois da última mensagem do membro antes de responder (junta mensagens seguidas)
+  IA_TICKET_ESPERA_SEG: 4,
+
   // ─── Verificação de inscrito no YouTube (/youtube painel) ───────────────
   LOG_YOUTUBE_ID: '1463653406127423509',
   CARGO_INSCRITO_ID: '1438261929964474560',

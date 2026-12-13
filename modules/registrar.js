@@ -7,7 +7,7 @@
 //   dados/      JSONs (armazenamento e histórico) e arquivos dos produtos
 //   servicos/   regras: estoque, cupons, comissões, Mercado Pago, pagamentos,
 //               entrega, reembolsos, relatório, emojis, bloqueios, tickets,
-//               transcript, Groq e verificação do YouTube
+//               transcript, Groq, IA do suporte e verificação do YouTube
 //   carrinho/   estado de cada carrinho e fechamento por inatividade
 //   interacoes/ botões, menus e formulários (rotas.js distribui)
 //   comandos/   comandos de barra
@@ -20,6 +20,7 @@ const { retomarPagamentos } = require('./servicos/pagamentos');
 const { limparCuponsPessoais } = require('./servicos/cupons');
 const { conferirEmojis } = require('./servicos/emojis');
 const { reconciliarTickets, aoApagarCanal } = require('./servicos/tickets');
+const { aoMensagem: aoMensagemTicket, cancelarEspera } = require('./servicos/iaTickets');
 const { groqDisponivel } = require('./servicos/groq');
 const { CARGO_INSCRITO_ID } = require('../shared/constants');
 const { esquecerEstado } = require('./carrinho/estado');
@@ -34,7 +35,10 @@ function registrar(client) {
   if (!groqDisponivel()) console.warn('[YouTube] GROQ_API_KEY não definida no .env: a verificação de inscrito fica desligada.');
 
   client.on(Events.InteractionCreate, rotearInteracao);
-  client.on(Events.ChannelDelete, canal => { esquecerEstado(canal.id); esquecerAtividade(canal.id); aoApagarCanal(canal); });
+  client.on(Events.MessageCreate, aoMensagemTicket); // IA do suporte (só age em ticket com a IA ativa)
+  client.on(Events.ChannelDelete, canal => {
+    esquecerEstado(canal.id); esquecerAtividade(canal.id); cancelarEspera(canal.id); aoApagarCanal(canal);
+  });
 
   client.once(Events.ClientReady, async () => {
     try { await conferirEmojis(client); }

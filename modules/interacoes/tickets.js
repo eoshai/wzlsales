@@ -12,6 +12,7 @@ const {
   logTicket, ehStaff, criarTicket, adicionarMembro, removerMembro, encerrarTicket,
 } = require('../servicos/tickets');
 const { comTrava } = require('../servicos/travas');
+const { passarParaEquipe } = require('../servicos/iaTickets');
 const {
   Cores, CARGOS_STAFF_TICKET, MOTIVOS_FECHAMENTO, TEMPO_FECHAR_TICKET_SEG, AVALIACOES_TICKET_ID,
 } = require('../../shared/constants');
@@ -57,10 +58,21 @@ async function handleAssumir(interaction) {
   if (!ehStaff(interaction)) return avisar(interaction, T.soStaff);
   if (t.staffId) return avisar(interaction, T.jaAssumido(t.staffId));
 
-  atualizarTicket(t.canalId, { staffId: interaction.user.id, assumidoEm: Date.now() });
+  // A IA sai da conversa (sem marcar ninguém: quem assumiu já está aqui)
+  atualizarTicket(t.canalId, { staffId: interaction.user.id, assumidoEm: Date.now(), ia: false });
   await interaction.update(telas.telaTicket(t, CARGOS_STAFF_TICKET));
   await interaction.channel.send(telas.avisoNoTicket(T.assumiu(interaction.user.id, t.userId), [t.userId]));
   logTicket(Cores.padrao, '🙋 Ticket assumido', { Número: `#${t.numero}`, Membro: `<@${t.userId}>`, Responsável: `<@${interaction.user.id}>` });
+}
+
+/** "Falar com a equipe": o membro tira a IA e a staff é marcada. */
+async function handleEquipe(interaction) {
+  const t = ticketOuAviso(interaction);
+  if (!t) return;
+  if (interaction.user.id !== t.userId && !ehStaff(interaction)) return avisar(interaction, T.iaSoAutor);
+  if (!t.ia) return avisar(interaction, T.iaJaComEquipe);
+  await interaction.deferUpdate();
+  await passarParaEquipe(interaction.channel, t, { porMembro: interaction.user.id === t.userId });
 }
 
 async function handleConfig(interaction) {
@@ -146,6 +158,6 @@ async function handleAvaliarTicket(interaction) {
 }
 
 module.exports = {
-  handleAbrirTicket, handleAssumir, handleConfig, handleMembro,
+  handleAbrirTicket, handleAssumir, handleEquipe, handleConfig, handleMembro,
   handleFechar, handleMotivoFechar, handleAvaliarTicket,
 };

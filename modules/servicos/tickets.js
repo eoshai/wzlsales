@@ -15,10 +15,12 @@ const { vendas } = require('../dados/historico');
 const { registrarFechado } = require('../dados/suporte');
 const { gerarTranscript } = require('./transcript');
 const { comTrava } = require('./travas');
+const { groqDisponivel } = require('./groq');
 const {
   Cores, CATEGORIA_TICKETS_ID, LOG_TICKETS_ID, CARGOS_STAFF_TICKET,
   MOTIVOS_TICKET, MOTIVOS_FECHAMENTO, TEMPO_FECHAR_TICKET_SEG,
   MOTIVO_TICKET_COMPRAS, COMPRAS_NO_TICKET, INATIVIDADE_TICKET_H, AVISO_INATIVIDADE_TICKET_H,
+  MOTIVOS_SEM_IA,
 } = require('../../shared/constants');
 
 /** Permissões de quem participa do ticket (autor e membros adicionados). */
@@ -67,6 +69,9 @@ function comprasRecentes(userId) {
   return lista.sort((a, b) => b.data - a.data).slice(0, COMPRAS_NO_TICKET);
 }
 
+/** O ticket desta categoria começa com a IA (ver servicos/iaTickets.js)? */
+const usaIa = motivoId => groqDisponivel() && !MOTIVOS_SEM_IA.includes(motivoId);
+
 /** Cria o canal, manda o cartão e registra. Lança erro se não conseguir. */
 async function criarTicket(guild, user, motivoId) {
   const categoria = await buscarCanal(CATEGORIA_TICKETS_ID);
@@ -92,6 +97,7 @@ async function criarTicket(guild, user, motivoId) {
 
   const ticket = { canalId: canal.id, numero, userId: user.id, motivo: motivoId, staffId: null, abertoEm: Date.now(), mensagemId: null };
   if (motivoId === MOTIVO_TICKET_COMPRAS) ticket.compras = comprasRecentes(user.id);
+  if (usaIa(motivoId)) Object.assign(ticket, { triagem: true, ia: true, iaRespostas: 0 });
   registrarTicket(ticket);
   try {
     const msg = await canal.send(telas.telaTicket(ticket, CARGOS_STAFF_TICKET));
@@ -104,6 +110,7 @@ async function criarTicket(guild, user, motivoId) {
 
   logTicket(Cores.padrao, '🎫 Ticket aberto', {
     Membro: `<@${user.id}>`, Ticket: `<#${canal.id}>`, Número: `#${numero}`, Motivo: telas.nomeMotivo(MOTIVOS_TICKET, motivoId),
+    Triagem: ticket.triagem ? '🤖 IA responde primeiro' : null,
   });
   return canal;
 }
@@ -212,6 +219,6 @@ function aoApagarCanal(canal) {
 }
 
 module.exports = {
-  logTicket, ehStaff, comprasRecentes, criarTicket, adicionarMembro, removerMembro,
+  logTicket, ehStaff, comprasRecentes, usaIa, criarTicket, adicionarMembro, removerMembro,
   encerrarTicket, varrerTicketsInativos, reconciliarTickets, aoApagarCanal,
 };

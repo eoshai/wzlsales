@@ -1,9 +1,15 @@
 // modules/servicos/groq.js
-// GROQ (visão): uma chamada à API de chat com uma imagem, por fetch nativo.
-// A imagem vai como URL (o anexo do Discord): o bot não baixa nem converte
-// para base64, então ela não passa pela RAM.
+// GROQ: chamadas à API de chat por fetch nativo, sempre com resposta em JSON.
+//   • analisarImagem: verificação do YouTube. A imagem vai como URL (o anexo
+//     do Discord): o bot não baixa nem converte para base64, então ela não
+//     passa pela RAM.
+//   • conversar: IA do suporte (texto), nos tickets.
 //
-// Limites do plano gratuito (~8 mil tokens/min; cada print gasta ~2,7 mil):
+// As duas dividem a mesma fila e os mesmos limites. Plano gratuito: ~8 mil
+// tokens/min de entrada (um print gasta ~2,7 mil, uma resposta de ticket de
+// 1 a 2,5 mil) e só 1.000 tokens/min de SAÍDA, contados pelo máximo pedido
+// (TOKENS_*): 3 chamadas × 300 ainda cabem.
+//
 //   • no máximo GROQ_POR_MINUTO chamadas por minuto (janela deslizante);
 //   • uma chamada por vez, na ordem de chegada (fila em memória);
 //   • fila com mais de GROQ_FILA_MAX pessoas → GroqOcupado na hora;
@@ -13,11 +19,14 @@ const { esperar } = require('../nucleo/tempo');
 const { GROQ_POR_MINUTO, GROQ_FILA_MAX } = require('../../shared/constants');
 
 const URL_GROQ    = 'https://api.groq.com/openai/v1/chat/completions';
-const MAX_TOKENS  = 250;
+const TOKENS_IMAGEM   = 250;
+const TOKENS_CONVERSA = 300; // uma resposta de ticket usa ~70 a 150
 const ESPERA_MAX  = 90; // segundos: mais que isso, a pessoa tenta depois
 
 const chave  = () => process.env.GROQ_API_KEY?.trim() || null;
 const modelo = () => process.env.GROQ_VISION_MODEL?.trim() || 'qwen/qwen3.8-27b';
+// Modelo do suporte (só texto). Sem GROQ_TEXT_MODEL, usa o mesmo da visão.
+const modeloTexto = () => process.env.GROQ_TEXT_MODEL?.trim() || modelo();
 const groqDisponivel = () => Boolean(chave());
 
 /** A Groq está no limite: tente de novo em `segundos`. */
@@ -60,20 +69,14 @@ function lerJson(conteudo) {
   try { return JSON.parse(t.slice(ini, fim + 1)); } catch { return null; }
 }
 
-async function chamar(sistema, pedido, urlImagem) {
+async function chamar(nomeModelo, mensagens, maxTokens) {
   recentes.push(Date.now());
   const corpo = {
-    model: modelo(),
+    model: nomeModelo,
     temperature: 0,
-    max_completion_tokens: MAX_TOKENS,
+    max_completion_tokens: maxTokens,
     response_format: { type: 'json_object' },
-    messages: [
-      { role: 'system', content: sistema },
-      { role: 'user', content: [
-        { type: 'text', text: pedido },
-        { type: 'image_url', image_url: { url: urlImagem } },
-      ] },
-    ],
+    messages: mensagens,
   };
   // Sem raciocínio: os tokens vão todos para a resposta (e o JSON mode exige o formato "hidden")
   if (!semRaciocinio) Object.assign(corpo, { reasoning_effort: 'none', reasoning_format: 'hidden' });
@@ -99,18 +102,15 @@ async function chamar(sistema, pedido, urlImagem) {
     if (res.status === 400 && !semRaciocinio && /reasoning/i.test(mensagem)) {
       semRaciocinio = true;
       console.warn(`[Groq] O modelo recusou os parâmetros de raciocínio; seguindo sem eles. (${mensagem})`);
-      return chamar(sistema, pedido, urlImagem);
+      return chamar(nomeModelo, mensagens, maxTokens);
     }
     throw new ErroGroq(res.status, mensagem);
   }
   return { resultado: lerJson(dados?.choices?.[0]?.message?.content), uso: dados?.usage ?? null, modelo: corpo.model };
 }
 
-/**
- * Analisa uma imagem. Devolve { resultado (objeto do JSON ou null), uso, modelo }.
- * Lança GroqOcupado (tente depois) ou ErroGroq/erro de rede.
- */
-async function analisarImagem(sistema, pedido, urlImagem) {
+/** Entra na fila (uma chamada por vez) respeitando o limite por minuto. */
+async function naFila(nomeModelo, mensagens, maxTokens) {
   if (!groqDisponivel()) throw new Error('GROQ_API_KEY não definida no .env');
   if (esperando >= GROQ_FILA_MAX || segundosAteVaga() > ESPERA_MAX) {
     throw new GroqOcupado(Math.max(segundosAteVaga(), 20));
@@ -121,11 +121,30 @@ async function analisarImagem(sistema, pedido, urlImagem) {
       const espera = segundosAteVaga();
       if (espera > ESPERA_MAX) throw new GroqOcupado(espera); // um 429 chegou enquanto esperava
       if (espera > 0) await esperar(espera);
-      return chamar(sistema, pedido, urlImagem);
+      return chamar(nomeModelo, mensagens, maxTokens);
     });
   } finally {
     esperando -= 1;
   }
 }
 
-module.exports = { GroqOcupado, ErroGroq, groqDisponivel, analisarImagem, lerJson };
+/**
+ * Analisa uma imagem. Devolve { resultado (objeto do JSON ou null), uso, modelo }.
+ * Lança GroqOcupado (tente depois) ou ErroGroq/erro de rede.
+ */
+const analisarImagem = (sistema, pedido, urlImagem) => naFila(modelo(), [
+  { role: 'system', content: sistema },
+  { role: 'user', content: [
+    { type: 'text', text: pedido },
+    { type: 'image_url', image_url: { url: urlImagem } },
+  ] },
+], TOKENS_IMAGEM);
+
+/**
+ * Conversa só de texto: `mensagens` = [{ role: 'user' | 'assistant', content }].
+ * Devolve e lança o mesmo que analisarImagem.
+ */
+const conversar = (sistema, mensagens) =>
+  naFila(modeloTexto(), [{ role: 'system', content: sistema }, ...mensagens], TOKENS_CONVERSA);
+
+module.exports = { GroqOcupado, ErroGroq, groqDisponivel, analisarImagem, conversar, lerJson };

@@ -10,12 +10,15 @@ const { resumo } = require('./modules/nucleo/memoria');
 const soOBot = item => item.id === item.client.user?.id;
 
 const client = new Client({
-  // O bot só reage a interações (botões, menus, formulários e comandos), que
-  // chegam sem intent nenhuma. Sem GuildMessages/MessageContent, o Discord não
-  // manda ao bot cada mensagem escrita no servidor.
+  // Botões, menus, formulários e comandos chegam sem intent nenhuma. As
+  // mensagens só são recebidas para a IA do suporte responder nos tickets: o
+  // handler descarta na hora o que não é de um ticket com a IA ativa, e nada
+  // fica em cache (MessageManager: 0).
   intents: [
-    GatewayIntentBits.Guilds,       // canais, cargos e emojis
-    GatewayIntentBits.GuildMembers, // mantém atualizados os cargos do próprio bot
+    GatewayIntentBits.Guilds,         // canais, cargos e emojis
+    GatewayIntentBits.GuildMembers,   // mantém atualizados os cargos do próprio bot
+    GatewayIntentBits.GuildMessages,  // mensagens nos canais (IA do suporte)
+    GatewayIntentBits.MessageContent, // o texto delas (privilegiada: já ligada no Developer Portal)
   ],
   // Economia de RAM: o bot não precisa lembrar de mensagens, membros, etc.
   // (MessageManager e ThreadManager valem também para DMs, threads e fóruns.)

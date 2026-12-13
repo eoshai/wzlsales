@@ -29,6 +29,7 @@ Bot de loja para Discord com pagamento por **Pix (Mercado Pago)** e **entrega au
 - **Nova versão de produto** (`/produto atualizar`): troca o arquivo e manda a versão nova na DM de quem já comprou.
 - **Suporte ligado às vendas**: no ticket de "Problema com compra", o cartão já mostra as últimas compras do membro.
 - **Ranking semanal da staff** no chat da staff e encerramento automático de ticket parado por 24 h.
+- **IA no suporte**: nos tickets fora de "Problema com compra", uma IA (Groq) responde primeiro no chat, usando o FAQ (`shared/faq-suporte.md`) e a lista de produtos, e só marca a staff quando precisa.
 
 ## Como funciona uma compra
 
@@ -44,7 +45,7 @@ Com um cupom de 100%, o botão vira **Resgatar** e a entrega é feita sem Pix.
 ## Requisitos
 
 - **Node.js 18** ou mais novo.
-- Um bot no [Discord Developer Portal](https://discord.com/developers/applications) com as intents **Server Members** e **Message Content** ativadas. A Message Content só é usada para o **transcript dos tickets** (o texto das mensagens vem vazio sem ela); o bot não recebe as mensagens do chat em tempo real, então ela não gasta RAM.
+- Um bot no [Discord Developer Portal](https://discord.com/developers/applications) com as intents **Server Members** e **Message Content** ativadas. A Message Content é usada no **transcript dos tickets** e pela **IA do suporte**, que lê as mensagens dos tickets em tempo real.
 - Uma conta no **Mercado Pago** com chave Pix cadastrada e uma aplicação em [Suas integrações](https://www.mercadopago.com.br/developers/panel/app).
 
 ## Instalação
@@ -63,6 +64,7 @@ npm start
 | `MP_TOKEN` | Access Token do Mercado Pago. Use o de **produção** (`APP_USR-...`) para vender de verdade; o de teste começa com `TEST-` |
 | `GROQ_API_KEY` | Chave da API da Groq (console.groq.com → API Keys), usada na verificação de inscrito no YouTube. Sem ela, a verificação fica desligada |
 | `GROQ_VISION_MODEL` | Opcional. Modelo de visão da Groq (padrão: `qwen/qwen3.8-27b`) |
+| `GROQ_TEXT_MODEL` | Opcional. Modelo da IA do suporte (padrão: o mesmo de `GROQ_VISION_MODEL`) |
 
 O `.env` **nunca** vai para o git. Na hospedagem, configure essas variáveis no painel dela.
 
@@ -110,7 +112,9 @@ Toda a configuração fica em três arquivos da pasta `shared/`:
 | `MONITOR_RAM_MIN` / `ALERTA_RAM_MB` | De quanto em quanto tempo o uso de RAM vai para o console, e acima de quantos MB a staff é avisada |
 | `CATEGORIA_TICKETS_ID` / `LOG_TICKETS_ID` | Categoria onde os tickets são criados e canal dos transcripts |
 | `AVALIACOES_TICKET_ID` | Canal **público** onde as avaliações dos atendimentos são postadas |
-| `CARGOS_STAFF_TICKET` | Cargos que enxergam, assumem e fecham tickets (são marcados na abertura) |
+| `CARGOS_STAFF_TICKET` | Cargos que enxergam, assumem e fecham tickets (marcados na abertura, ou quando a IA chama) |
+| `MOTIVOS_SEM_IA` | Categorias de ticket que vão direto para a staff, sem a IA (padrão: `compras`) |
+| `IA_TICKET_MAX_RESPOSTAS` / `IA_TICKET_HISTORICO` / `IA_TICKET_ESPERA_SEG` | Respostas da IA antes de chamar a staff, mensagens que ela lê e espera antes de responder |
 | `MOTIVOS_TICKET` / `MOTIVOS_FECHAMENTO` | Categorias do menu de abertura e motivos de encerramento (nome, emoji e descrição) |
 | `CARGO_INSCRITO_ID` / `CANAL_YOUTUBE` / `LOG_YOUTUBE_ID` | Cargo entregue, canal conferido pela IA e log das verificações (com o print) |
 | `COOLDOWN_VERIFICACAO_SEG` / `CONFIANCA_MINIMA` | Espera entre tentativas e confiança mínima da IA para entregar o cargo |
@@ -252,7 +256,20 @@ Os tickets abertos ficam em `data/tickets.json`, então os botões continuam fun
 
 - **Problema com compra**: o cartão mostra as últimas `COMPRAS_NO_TICKET` compras do membro (nº do pedido, produto, valor, data e status: entregue, entrega falhou, reembolsada ou Pix aguardando).
 - **Inatividade**: sem nenhuma mensagem por `INATIVIDADE_TICKET_H` horas, o atendimento é encerrado (o membro é marcado `AVISO_INATIVIDADE_TICKET_H` hora antes; qualquer mensagem cancela). O bot confere a última mensagem do canal a cada 10 min, sem ler o chat.
+- **IA no suporte**: veja a seção abaixo.
 - **Ranking**: todo `RANKING_DIA_SEMANA` (0 = domingo) às `RANKING_HORA` h de Brasília, o bot posta no `CANAL_STAFF_ID` os atendimentos de cada um nos últimos 7 dias, a nota média e o tempo médio até clicar em Atender.
+
+### IA no suporte
+
+Nas categorias fora de `MOTIVOS_SEM_IA` (por padrão, todas menos "Problema com compra"), a staff **não** é marcada na abertura. O cartão avisa que o ticket passa por uma IA, e ela responde às mensagens de quem abriu.
+
+- **Conhecimento**: o arquivo `shared/faq-suporte.md` (lido a cada resposta, então dá para editar sem reiniciar) e a lista de produtos à venda, com preço, promoção, descrição e se está esgotado. O que não estiver ali a IA não sabe e passa para a staff.
+- **Chama a staff** (marca os `CARGOS_STAFF_TICKET` com um resumo do caso) quando o membro pede uma pessoa, quando o assunto é pagamento, entrega, reembolso ou uma compra específica, quando é uma denúncia (depois de coletar o relato), quando ela não sabe responder, depois de `IA_TICKET_MAX_RESPOSTAS` respostas ou se a Groq falhar duas vezes.
+- **Falar com a equipe**: botão no cartão para o membro chamar a staff na hora.
+- **A equipe assume**: clicar em **Atender** ou mandar qualquer mensagem no canal tira a IA da conversa, sem marcar ninguém.
+- A IA espera `IA_TICKET_ESPERA_SEG` segundos depois da última mensagem (junta mensagens seguidas) e lê as últimas `IA_TICKET_HISTORICO` mensagens do canal.
+- Ela divide a fila e o limite da Groq com a verificação do YouTube. No plano gratuito, o modelo padrão aceita só **1.000 tokens de saída por minuto**; cada resposta reserva 300.
+- Sem `GROQ_API_KEY`, todos os tickets funcionam como antes (staff marcada na abertura).
 
 ## Verificação de inscrito no YouTube
 
@@ -294,7 +311,7 @@ O bot guarda tudo em arquivos JSON na pasta `data/`, que ele cria sozinho.
 
 A hospedagem tem **100 MB**. Para caber com folga, o bot:
 
-- só usa as intents `Guilds` e `GuildMembers` (não recebe as mensagens do servidor);
+- recebe as mensagens do servidor só por causa da IA do suporte: o que não é de um ticket com a IA ativa é descartado na hora e nenhuma mensagem fica em cache;
 - não guarda mensagens, membros, usuários, threads nem presenças em cache, e limpa periodicamente o que sobrar (inclusive os canais de DM dos clientes);
 - baixa arquivos de produto direto para o disco, em pedaços, e entrega **um arquivo por vez** (o envio pelo Discord carrega o arquivo inteiro na RAM);
 - roda com `--max-old-space-size=64 --max-semi-space-size=2`, que faz o Node liberar memória mais cedo (`START` no `discloud.config` e `npm start`).
@@ -312,7 +329,7 @@ modules/
   dados/              JSONs (armazenamento e histórico de vendas) e arquivos dos produtos
   servicos/           Regras: estoque, cupons, comissões, Mercado Pago, pagamentos,
                       entrega, reembolsos, relatório, emojis, bloqueios, tickets,
-                      transcript, Groq e verificação do YouTube
+                      transcript, Groq, IA do suporte e verificação do YouTube
   carrinho/           Estado de cada carrinho, preço e fechamento por inatividade
   interacoes/         Botões, menus e formulários (rotas.js distribui para cada um)
   comandos/           Comandos de barra (/produto, /cupom, /vendas... com subcomandos)
@@ -323,6 +340,7 @@ shared/
   constants.js      IDs do servidor, valores e tempos
   theme.js          Cores, emojis e marca
   textos.js         Frases do bot
+  faq-suporte.md    O que a IA do suporte sabe sobre a loja (edite à vontade)
 assets/             Banner e logo
 data/               Dados do bot (fora do git)
 ```
