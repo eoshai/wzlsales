@@ -12,7 +12,7 @@ const {
   logTicket, ehStaff, criarTicket, adicionarMembro, removerMembro, encerrarTicket,
 } = require('../servicos/tickets');
 const { comTrava } = require('../servicos/travas');
-const { passarParaEquipe } = require('../servicos/iaTickets');
+const { passarParaEquipe, pedirEquipe } = require('../servicos/iaTickets');
 const {
   Cores, CARGOS_STAFF_TICKET, MOTIVOS_FECHAMENTO, TEMPO_FECHAR_TICKET_SEG, AVALIACOES_TICKET_ID,
 } = require('../../shared/constants');
@@ -65,14 +65,20 @@ async function handleAssumir(interaction) {
   logTicket(Cores.padrao, '🙋 Ticket assumido', { Número: `#${t.numero}`, Membro: `<@${t.userId}>`, Responsável: `<@${interaction.user.id}>` });
 }
 
-/** "Falar com a equipe": o membro tira a IA e a staff é marcada. */
+/**
+ * "Falar com a equipe": para quem abriu, a IA avalia e só chama a staff se não
+ * conseguir resolver. Clicado pela staff, ela é marcada na hora.
+ */
 async function handleEquipe(interaction) {
   const t = ticketOuAviso(interaction);
   if (!t) return;
-  if (interaction.user.id !== t.userId && !ehStaff(interaction)) return avisar(interaction, T.iaSoAutor);
+  const autor = interaction.user.id === t.userId;
+  if (!autor && !ehStaff(interaction)) return avisar(interaction, T.iaSoAutor);
   if (!t.ia) return avisar(interaction, T.iaJaComEquipe);
   await interaction.deferUpdate();
-  await passarParaEquipe(interaction.channel, t, { porMembro: interaction.user.id === t.userId });
+  if (!autor) return void await passarParaEquipe(interaction.channel, t);
+  const avaliando = await pedirEquipe(interaction.channel, t);
+  await avisar(interaction, avaliando ? T.iaAvaliando : T.iaConteAntes);
 }
 
 async function handleConfig(interaction) {
@@ -102,12 +108,10 @@ async function handleMembro(interaction, adicionar) {
     { Número: `#${t.numero}`, Membro: `<@${alvoId}>`, Por: `<@${interaction.user.id}>` });
 }
 
-const podeFechar = (interaction, t) => ehStaff(interaction) || interaction.user.id === t.userId;
-
 async function handleFechar(interaction) {
   const t = ticketOuAviso(interaction);
   if (!t) return;
-  if (!podeFechar(interaction, t)) return avisar(interaction, T.semPermissao);
+  if (!ehStaff(interaction)) return avisar(interaction, T.semPermissao);
   await interaction.reply(telas.telaFechar());
 }
 
@@ -115,7 +119,7 @@ async function handleFechar(interaction) {
 async function handleMotivoFechar(interaction) {
   const t = ticketOuAviso(interaction);
   if (!t) return;
-  if (!podeFechar(interaction, t)) return avisar(interaction, T.semPermissao);
+  if (!ehStaff(interaction)) return avisar(interaction, T.semPermissao);
   const motivo = interaction.values[0];
 
   const feito = await comTrava(`ticket:${t.canalId}`, async () => {

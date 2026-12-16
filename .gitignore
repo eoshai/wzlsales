@@ -9,9 +9,6 @@
 # e os arquivos vendidos. O bot recria a pasta sozinho.
 /data/
 
-# ─── Anotações locais ─────────────────────────────────────
-EMOJIS_PENDENTES.txt
-
 # ─── Dependências ─────────────────────────────────────────
 node_modules/
 

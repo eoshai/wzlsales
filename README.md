@@ -250,7 +250,7 @@ Quem avalia uma compra (qualquer nota) recebe na mesma DM um cupom **pessoal** d
 1. Use `/ticket painel` no canal de suporte. O membro escolhe a categoria no menu e o bot cria `📩・suporte-0001` na `CATEGORIA_TICKETS_ID`, visível só para ele, para os `CARGOS_STAFF_TICKET` e para o bot. Cada membro pode ter **um atendimento aberto** por vez.
 2. **Atender**: só a equipe. O cartão passa a mostrar o responsável e o membro é avisado.
 3. **Gerenciar**: só a equipe. Menus para dar ou tirar o acesso de alguém ao canal.
-4. **Encerrar**: quem abriu ou a equipe, escolhendo o motivo. O transcript (HTML) vai para o `LOG_TICKETS_ID`, o membro recebe na DM a avaliação (nota de 1 a 5 e comentário opcional, como na avaliação de compra), que é postada no `AVALIACOES_TICKET_ID`, e o canal é apagado em `TEMPO_FECHAR_TICKET_SEG` segundos.
+4. **Encerrar**: só a equipe, escolhendo o motivo. O transcript (HTML) vai para o `LOG_TICKETS_ID`, o membro recebe na DM a avaliação (nota de 1 a 5 e comentário opcional, como na avaliação de compra), que é postada no `AVALIACOES_TICKET_ID`, e o canal é apagado em `TEMPO_FECHAR_TICKET_SEG` segundos.
 
 Os tickets abertos ficam em `data/tickets.json`, então os botões continuam funcionando depois de reiniciar. Canal apagado na mão sai da lista sozinho.
 
@@ -264,8 +264,8 @@ Os tickets abertos ficam em `data/tickets.json`, então os botões continuam fun
 Nas categorias fora de `MOTIVOS_SEM_IA` (por padrão, todas menos "Problema com compra"), a staff **não** é marcada na abertura. O cartão avisa que o ticket passa por uma IA, e ela responde às mensagens de quem abriu.
 
 - **Conhecimento**: o arquivo `shared/faq-suporte.md` (lido a cada resposta, então dá para editar sem reiniciar) e a lista de produtos à venda, com preço, promoção, descrição e se está esgotado. O que não estiver ali a IA não sabe e passa para a staff.
-- **Chama a staff** (marca os `CARGOS_STAFF_TICKET` com um resumo do caso) quando o membro pede uma pessoa, quando o assunto é pagamento, entrega, reembolso ou uma compra específica, quando é uma denúncia (depois de coletar o relato), quando ela não sabe responder, depois de `IA_TICKET_MAX_RESPOSTAS` respostas ou se a Groq falhar duas vezes.
-- **Falar com a equipe**: botão no cartão para o membro chamar a staff na hora.
+- **Chama a staff** (marca os `CARGOS_STAFF_TICKET` com um resumo do caso) só quando não consegue resolver: casos concretos de pagamento, entrega, reembolso ou compra, algo que só a equipe faz, quando é uma denúncia (depois de coletar o relato), quando ela não sabe responder, depois de `IA_TICKET_MAX_RESPOSTAS` respostas ou se a Groq falhar duas vezes.
+- **Falar com a equipe**: o botão (ou pedir por mensagem) não marca a staff direto. A IA avalia o que o membro contou: resolve se puder, pergunta se faltar o problema e só então chama. Clicado por alguém da staff, marca na hora.
 - **A equipe assume**: clicar em **Atender** ou mandar qualquer mensagem no canal tira a IA da conversa, sem marcar ninguém.
 - A IA espera `IA_TICKET_ESPERA_SEG` segundos depois da última mensagem (junta mensagens seguidas) e lê as últimas `IA_TICKET_HISTORICO` mensagens do canal.
 - Ela divide a fila e o limite da Groq com a verificação do YouTube. No plano gratuito, o modelo padrão aceita só **1.000 tokens de saída por minuto**; cada resposta reserva 300.

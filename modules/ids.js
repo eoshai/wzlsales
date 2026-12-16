@@ -24,7 +24,7 @@ const ID = {
   TICKET_ADICIONAR:'tk_adicionar',       // menu de usuários
   TICKET_REMOVER:  'tk_remover',         // menu de usuários
   TICKET_FECHAR:   'tk_fechar',
-  TICKET_EQUIPE:   'tk_equipe',          // membro tira a IA e chama a staff
+  TICKET_EQUIPE:   'tk_equipe',          // membro pede a staff (a IA avalia antes)
   TICKET_MOTIVO:   'tk_motivo_fechar',   // menu do motivo de encerramento
   TICKET_AVALIAR:  'tkav_',              // <acao>_<nota>_<número>_<staffId|0>_<motivo> (DM)
   // Verificação de inscrito no YouTube
