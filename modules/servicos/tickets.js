@@ -110,7 +110,7 @@ async function criarTicket(guild, user, motivoId) {
 
   logTicket(Cores.padrao, '🎫 Ticket aberto', {
     Membro: `<@${user.id}>`, Ticket: `<#${canal.id}>`, Número: `#${numero}`, Motivo: telas.nomeMotivo(MOTIVOS_TICKET, motivoId),
-    Triagem: ticket.triagem ? '🤖 IA responde primeiro' : null,
+    Triagem: ticket.triagem ? '🤖 Atendimento especializado por robô' : null,
   });
   return canal;
 }
@@ -122,9 +122,10 @@ const removerMembro = (canal, userId) => canal.permissionOverwrites.delete(userI
 
 /**
  * Encerra: tira dos abertos (os botões param de funcionar na hora), manda o
- * transcript ao log, avisa quem abriu por DM e apaga o canal.
+ * transcript ao log, avisa quem abriu por DM e apaga o canal. `resumo`: o
+ * caso em uma linha, quando quem fecha é a IA (vai para o log).
  */
-async function encerrarTicket(canal, porId, motivoFechamento) {
+async function encerrarTicket(canal, porId, motivoFechamento, resumo = null) {
   const t = removerTicket(canal.id);
   if (!t) return null;
   registrarFechado(t); // números para o ranking da staff (sem a conversa)
@@ -137,9 +138,10 @@ async function encerrarTicket(canal, porId, motivoFechamento) {
     Membro:          `<@${t.userId}>`,
     Número:          `#${t.numero}`,
     Motivo:          telas.nomeMotivo(MOTIVOS_TICKET, t.motivo),
-    Responsável:     t.staffId ? `<@${t.staffId}>` : 'Ninguém assumiu',
+    Responsável:     t.staffId ? `<@${t.staffId}>` : t.robo ? TX.tickets.atendenteRobo : TX.tickets.semAtendente,
     'Fechado por':   `<@${porId}>`,
     Encerramento:    telas.nomeMotivo(MOTIVOS_FECHAMENTO, motivoFechamento),
+    'Resumo do robô': resumo,
     Duração:         duracao(Date.now() - t.abertoEm),
     Mensagens:       transcript ? transcript.total : 'Transcript indisponível',
   }, null, { files: transcript ? [transcript.arquivo] : [] });

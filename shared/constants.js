@@ -122,6 +122,7 @@ module.exports = {
     { id: 'duplicado',    emoji: '📑', nome: 'Atendimento repetido' },
     { id: 'outro',        emoji: '📌', nome: 'Outro motivo' },
     // oculto: usado só pelo bot, não aparece no menu de encerrar
+    { id: 'resolvido_robo', emoji: '🤖', nome: 'Resolvido por suporte automatizado', oculto: true },
     { id: 'inatividade',  emoji: '⌛', nome: 'Sem mensagens por 24h', oculto: true },
   ],
   // Na categoria "compras", o cartão do atendimento mostra as últimas compras do membro
@@ -145,9 +146,12 @@ module.exports = {
   // A IA lê as informações da loja em shared/faq-suporte.md e a lista de produtos.
   MOTIVOS_SEM_IA: ['compras'],
   // Depois de tantas respostas da IA no mesmo ticket, ela chama a staff
-  IA_TICKET_MAX_RESPOSTAS: 8,
+  IA_TICKET_MAX_RESPOSTAS: 12,
   // Quantas mensagens recentes do canal a IA lê para responder
-  IA_TICKET_HISTORICO: 14,
+  IA_TICKET_HISTORICO: 40,
+  // Tamanho máximo da conversa enviada à IA, em caracteres (passando disso, as
+  // mensagens mais antigas saem). 4 mil ≈ 1.100 tokens; a Groq grátis aceita ~8 mil/min
+  IA_TICKET_CONTEXTO: 4000,
   // Espera depois da última mensagem do membro antes de responder (junta mensagens seguidas)
   IA_TICKET_ESPERA_SEG: 4,
 

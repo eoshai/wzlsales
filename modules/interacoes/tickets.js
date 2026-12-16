@@ -75,10 +75,14 @@ async function handleEquipe(interaction) {
   const autor = interaction.user.id === t.userId;
   if (!autor && !ehStaff(interaction)) return avisar(interaction, T.iaSoAutor);
   if (!t.ia) return avisar(interaction, T.iaJaComEquipe);
-  await interaction.deferUpdate();
+  // Se o Discord demorar e a interação vencer, o pedido segue mesmo assim (só sem o aviso privado)
+  const respondida = await interaction.deferUpdate().then(() => true, e => {
+    console.warn(`[Tickets] Clique em "Falar com a equipe" no #${t.numero} sem confirmação (${Date.now() - interaction.createdTimestamp} ms):`, e.message);
+    return false;
+  });
   if (!autor) return void await passarParaEquipe(interaction.channel, t);
   const avaliando = await pedirEquipe(interaction.channel, t);
-  await avisar(interaction, avaliando ? T.iaAvaliando : T.iaConteAntes);
+  if (respondida) await avisar(interaction, avaliando ? T.iaAvaliando : T.iaConteAntes);
 }
 
 async function handleConfig(interaction) {
@@ -133,14 +137,14 @@ async function handleMotivoFechar(interaction) {
 }
 
 /**
- * Avaliação na DM: `tkav_<acao>_<nota>_<número>_<staffId|0>_<motivo>`.
+ * Avaliação na DM: `tkav_<acao>_<nota>_<número>_<staffId|r|0>_<motivo>`.
  *   e (nota) → mostra Comentar / Enviar sem comentário
  *   sim → abre o formulário; nao e m (formulário enviado) → posta no canal público
  */
 async function handleAvaliarTicket(interaction) {
   const [acao, n, numero, staffId, motivo] = interaction.customId.slice(ID.TICKET_AVALIAR.length).split('_');
   const nota = Math.min(5, Math.max(1, parseInt(n, 10) || 1));
-  const t = { numero, staffId: staffId && staffId !== '0' ? staffId : null, motivo };
+  const t = { numero, staffId: /^\d{2,}$/.test(staffId) ? staffId : null, robo: staffId === 'r', motivo };
 
   if (acao === 'e')   return interaction.update(telas.avaliacaoEscolha(t, nota));
   if (acao === 'sim') return interaction.showModal(telas.modalAvaliacaoTicket(t, nota));
@@ -156,7 +160,7 @@ async function handleAvaliarTicket(interaction) {
   logTicket(Cores.sucesso, '⭐ Atendimento avaliado', {
     Número:      `#${numero}`,
     Membro:      `<@${interaction.user.id}>`,
-    Responsável: t.staffId ? `<@${t.staffId}>` : 'Ninguém assumiu',
+    Responsável: t.staffId ? `<@${t.staffId}>` : t.robo ? T.atendenteRobo : T.semAtendente,
     Nota:        `${'⭐'.repeat(nota)} (${nota}/5)`,
   }, comentario ? `**Comentário:** ${comentario.slice(0, 500)}` : null);
 }

@@ -264,10 +264,12 @@ Os tickets abertos ficam em `data/tickets.json`, então os botões continuam fun
 Nas categorias fora de `MOTIVOS_SEM_IA` (por padrão, todas menos "Problema com compra"), a staff **não** é marcada na abertura. O cartão avisa que o ticket passa por uma IA, e ela responde às mensagens de quem abriu.
 
 - **Conhecimento**: o arquivo `shared/faq-suporte.md` (lido a cada resposta, então dá para editar sem reiniciar) e a lista de produtos à venda, com preço, promoção, descrição e se está esgotado. O que não estiver ali a IA não sabe e passa para a staff.
-- **Chama a staff** (marca os `CARGOS_STAFF_TICKET` com um resumo do caso) só quando não consegue resolver: casos concretos de pagamento, entrega, reembolso ou compra, algo que só a equipe faz, quando é uma denúncia (depois de coletar o relato), quando ela não sabe responder, depois de `IA_TICKET_MAX_RESPOSTAS` respostas ou se a Groq falhar duas vezes.
+- **Chama a staff** (marca os `CARGOS_STAFF_TICKET` com um resumo do caso) só quando não consegue resolver: casos concretos de pagamento, entrega, reembolso ou compra, um cargo devido que não chegou, quando é uma denúncia (depois de coletar o relato), quando ela não sabe responder, depois de `IA_TICKET_MAX_RESPOSTAS` respostas ou se a Groq falhar duas vezes.
 - **Falar com a equipe**: o botão (ou pedir por mensagem) não marca a staff direto. A IA avalia o que o membro contou: resolve se puder, pergunta se faltar o problema e só então chama. Clicado por alguém da staff, marca na hora.
+- **Fecha o ticket**: quando o membro pede ou diz que não precisa de mais nada, a IA se despede e encerra com o motivo (Resolvido por suporte automatizado, Atendimento repetido ou Outro motivo). Um resumo do caso vai no log. Membros continuam sem usar o botão Encerrar.
+- **Segurança**: a IA não executa comandos. O bot só lê da resposta dela o texto, se chama a staff e se fecha aquele ticket; nenhuma mensagem do membro consegue dar cargo, cupom ou acesso.
 - **A equipe assume**: clicar em **Atender** ou mandar qualquer mensagem no canal tira a IA da conversa, sem marcar ninguém.
-- A IA espera `IA_TICKET_ESPERA_SEG` segundos depois da última mensagem (junta mensagens seguidas) e lê as últimas `IA_TICKET_HISTORICO` mensagens do canal.
+- A IA espera `IA_TICKET_ESPERA_SEG` segundos depois da última mensagem (junta mensagens seguidas) e lê as últimas `IA_TICKET_HISTORICO` mensagens do canal, até `IA_TICKET_CONTEXTO` caracteres (as mais antigas saem primeiro).
 - Ela divide a fila e o limite da Groq com a verificação do YouTube. No plano gratuito, o modelo padrão aceita só **1.000 tokens de saída por minuto**; cada resposta reserva 300.
 - Sem `GROQ_API_KEY`, todos os tickets funcionam como antes (staff marcada na abertura).
 

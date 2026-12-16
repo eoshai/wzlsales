@@ -283,19 +283,19 @@ module.exports = {
     // Cartão do atendimento
     titulo:        numero => `Atendimento #${numero}`,
     boasVindas:    userId => `Olá, <@${userId}>! Já chamamos a equipe. Enquanto isso, conte com detalhes o que aconteceu (prints ajudam bastante).`,
-    boasVindasIa:  userId => `Olá, <@${userId}>! Conte com detalhes o que você precisa.\nUma IA responde primeiro. Se ela não conseguir resolver, a equipe é chamada.`,
+    boasVindasIa:  userId => `Olá, <@${userId}>! Conte com detalhes o que você precisa.\nVocê começa com nosso atendimento especializado por robô. Se ele não conseguir resolver, a equipe é chamada.`,
     // IA do suporte
     triagem:          'Triagem',
-    triagemIa:        '🤖 IA respondendo',
+    triagemIa:        '🤖 Atendimento especializado por robô',
     triagemEquipe:    '🙋 Com a equipe',
     botaoEquipe:      'Falar com a equipe',
     iaChamouEquipe:   (cargos, motivo) => `🔔 ${cargos} este atendimento precisa da equipe.${motivo ? `\n-# Motivo: ${motivo}` : ''}`,
     iaJaComEquipe:    ['info',   'Este atendimento já está com a equipe.'],
     iaSoAutor:        ['erro',   'Só quem abriu o atendimento pode chamar a equipe por aqui.'],
     iaAvaliando:      ['info',   'Recebi seu pedido. Vou ver se consigo resolver por aqui.', 'Se for algo que só a equipe resolve, ela será chamada neste canal.'],
-    iaConteAntes:     ['info',   'Antes de chamar a equipe, escreva aqui no canal o que você precisa ou o que não funcionou.', 'Se a IA não conseguir resolver, a equipe será chamada.'],
-    iaLimite:         'A IA já respondeu várias vezes neste atendimento',
-    iaIndisponivel:   'A IA não conseguiu responder agora',
+    iaConteAntes:     ['info',   'Antes de chamar a equipe, escreva aqui no canal o que você precisa ou o que não funcionou.', 'Se o atendimento automatizado não conseguir resolver, a equipe será chamada.'],
+    iaLimite:         'O suporte automatizado já respondeu várias vezes neste atendimento',
+    iaIndisponivel:   'O suporte automatizado não conseguiu responder agora',
     iaEquipeEntrou:   'Alguém da equipe entrou na conversa',
     categoria:     'Categoria',
     atendente:     'Atendente',
@@ -345,6 +345,7 @@ module.exports = {
     fecharSubtitulo:   'Antes de encerrar, diga o porquê:',
     placeholderFechar: 'Motivo do encerramento',
     fechando:          'Encerrando o atendimento...',
+    fechadoPelaIa: (motivo, seg) => `🔒 Atendimento encerrado · **${motivo}**\n-# Este canal some em ${seg} segundos. Se precisar, abra outro pelo painel de suporte.`,
     fechadoPor: (por, motivo, seg) => `🔒 <@${por}> encerrou este atendimento · **${motivo}**\n-# Este canal some em ${seg} segundos.`,
     // Avaliação na DM de quem abriu (mesmo fluxo da avaliação de compra)
     avTitulo:        'Avalie nosso suporte',
@@ -357,6 +358,7 @@ module.exports = {
     postAtendente:   'Atendente',
     postMotivo:      'Categoria',
     semAtendente:    'Ninguém assumiu',
+    atendenteRobo:   '🤖 Suporte automatizado', // quando o próprio robô encerra
     // Avisos [tipo, texto, próximo passo]
     jaAberto:        canal => ['alerta', `Você já tem um atendimento aberto: ${canal}`, 'Continue a conversa por lá.'],
     indisponivel:    ['erro',   'Não consegui abrir seu atendimento agora.', 'Tente de novo daqui a pouco ou chame alguém da equipe.'],

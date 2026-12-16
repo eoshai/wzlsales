@@ -69,11 +69,11 @@ function lerJson(conteudo) {
   try { return JSON.parse(t.slice(ini, fim + 1)); } catch { return null; }
 }
 
-async function chamar(nomeModelo, mensagens, maxTokens) {
+async function chamar(nomeModelo, mensagens, maxTokens, temperatura = 0) {
   recentes.push(Date.now());
   const corpo = {
     model: nomeModelo,
-    temperature: 0,
+    temperature: temperatura,
     max_completion_tokens: maxTokens,
     response_format: { type: 'json_object' },
     messages: mensagens,
@@ -102,15 +102,24 @@ async function chamar(nomeModelo, mensagens, maxTokens) {
     if (res.status === 400 && !semRaciocinio && /reasoning/i.test(mensagem)) {
       semRaciocinio = true;
       console.warn(`[Groq] O modelo recusou os parâmetros de raciocínio; seguindo sem eles. (${mensagem})`);
-      return chamar(nomeModelo, mensagens, maxTokens);
+      return chamar(nomeModelo, mensagens, maxTokens, temperatura);
     }
-    throw new ErroGroq(res.status, mensagem);
+    // "Failed to generate JSON": o texto rejeitado vem junto e às vezes dá para ler
+    const rejeitado = dados?.error?.failed_generation;
+    if (rejeitado) {
+      const resultado = lerJson(rejeitado);
+      if (resultado) return { resultado, uso: null, modelo: corpo.model };
+      console.warn(`[Groq] Resposta fora do JSON: ${String(rejeitado).slice(0, 200)}`);
+    }
+    const erro = new ErroGroq(res.status, mensagem);
+    erro.textoRejeitado = rejeitado ?? null;
+    throw erro;
   }
   return { resultado: lerJson(dados?.choices?.[0]?.message?.content), uso: dados?.usage ?? null, modelo: corpo.model };
 }
 
 /** Entra na fila (uma chamada por vez) respeitando o limite por minuto. */
-async function naFila(nomeModelo, mensagens, maxTokens) {
+async function naFila(nomeModelo, mensagens, maxTokens, temperatura) {
   if (!groqDisponivel()) throw new Error('GROQ_API_KEY não definida no .env');
   if (esperando >= GROQ_FILA_MAX || segundosAteVaga() > ESPERA_MAX) {
     throw new GroqOcupado(Math.max(segundosAteVaga(), 20));
@@ -121,7 +130,7 @@ async function naFila(nomeModelo, mensagens, maxTokens) {
       const espera = segundosAteVaga();
       if (espera > ESPERA_MAX) throw new GroqOcupado(espera); // um 429 chegou enquanto esperava
       if (espera > 0) await esperar(espera);
-      return chamar(nomeModelo, mensagens, maxTokens);
+      return chamar(nomeModelo, mensagens, maxTokens, temperatura);
     });
   } finally {
     esperando -= 1;
@@ -142,9 +151,10 @@ const analisarImagem = (sistema, pedido, urlImagem) => naFila(modelo(), [
 
 /**
  * Conversa só de texto: `mensagens` = [{ role: 'user' | 'assistant', content }].
- * Devolve e lança o mesmo que analisarImagem.
+ * Devolve e lança o mesmo que analisarImagem. Com `temperatura` 0, repetir a
+ * mesma chamada tende a dar a mesma resposta (e o mesmo erro).
  */
-const conversar = (sistema, mensagens) =>
-  naFila(modeloTexto(), [{ role: 'system', content: sistema }, ...mensagens], TOKENS_CONVERSA);
+const conversar = (sistema, mensagens, temperatura = 0) =>
+  naFila(modeloTexto(), [{ role: 'system', content: sistema }, ...mensagens], TOKENS_CONVERSA, temperatura);
 
 module.exports = { GroqOcupado, ErroGroq, groqDisponivel, analisarImagem, conversar, lerJson };

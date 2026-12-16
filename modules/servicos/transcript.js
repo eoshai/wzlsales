@@ -293,7 +293,7 @@ function montarPagina(ticket, info, corpo, ctx, total) {
   const campos = [
     ['Membro', nome(ticket.userId)],
     ['Categoria', escapar(nomeMotivo(MOTIVOS_TICKET, ticket.motivo))],
-    ['Atendente', ticket.staffId ? nome(ticket.staffId) : 'Ninguém assumiu'],
+    ['Atendente', ticket.staffId ? nome(ticket.staffId) : ticket.robo ? 'Suporte automatizado' : 'Ninguém assumiu'],
     ['Aberto em', escapar(dataHora(ticket.abertoEm))],
     ['Encerrado em', escapar(dataHora(fechadoEm))],
     ['Duração', escapar(duracao(fechadoEm - ticket.abertoEm))],

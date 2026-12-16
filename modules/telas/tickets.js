@@ -137,10 +137,11 @@ const telaFechando = () => mensagemV2(cartao({ cor: null, blocos: [`${EMOJIS.cad
 // ─── Avaliação (DM de quem abriu) ──────────────────────────────────────────
 // Mesmo fluxo da avaliação de compra, numa mensagem só que muda a cada clique:
 //   nota (1 a 5) → Comentar (formulário) | Enviar sem comentário → enviada
-// customId: tkav_<acao>_<nota>_<número>_<staffId|0>_<motivo do ticket>
+// customId: tkav_<acao>_<nota>_<número>_<staffId|r|0>_<motivo do ticket>
+//   r = atendido pelo robô; 0 = ninguém assumiu
 //   acao: e = nota escolhida, sim = abrir formulário, nao = sem comentário, m = formulário enviado
 const A = TX.avaliacao;
-const idAvaliacao = (acao, nota, t) => `${ID.TICKET_AVALIAR}${acao}_${nota}_${t.numero}_${t.staffId ?? 0}_${t.motivo}`;
+const idAvaliacao = (acao, nota, t) => `${ID.TICKET_AVALIAR}${acao}_${nota}_${t.numero}_${t.staffId ?? (t.robo ? 'r' : 0)}_${t.motivo}`;
 const estrelasTexto = n => EMOJIS.star.repeat(n);
 
 /** DM ao fechar: motivo do encerramento e as notas. */
@@ -191,7 +192,7 @@ const limparComentario = c => c.replace(/`/g, "'").trim().slice(0, 300);
 /** Post no canal público de avaliações dos tickets (no estilo do de compra). */
 function avaliacaoPostTicket(usuario, t, nota, comentario) {
   const obs = (comentario && limparComentario(comentario)) || A.semObservacoes;
-  const atendente = t.staffId ? `<@${t.staffId}>` : T.semAtendente;
+  const atendente = t.staffId ? `<@${t.staffId}>` : t.robo ? T.atendenteRobo : T.semAtendente;
   return mensagemV2(cartao({
     titulo: T.postTitulo(t.numero),
     intro:  `**${A.postUsuario}:** <@${usuario.id}>\n**${EMOJIS.ticket} ${T.postAtendente}:** ${atendente}\n` +

@@ -63,7 +63,12 @@ const ROTAS = [
   [i => i.isModalSubmit() && i.customId.startsWith(ID.YT_REVISAO), handleRevisao],
 ];
 
+// O Discord só aceita a primeira resposta até 3 s depois do clique; passou
+// disso, devolve "Unknown interaction" e não há mais como responder.
+const INTERACAO_VENCIDA = 10062;
+
 async function rotearInteracao(interaction) {
+  const chegouEm = Date.now();
   if (!interaction.isButton() && !interaction.isStringSelectMenu() && !interaction.isUserSelectMenu() && !interaction.isModalSubmit()) return;
   const rota = ROTAS.find(([combina]) => combina(interaction));
   if (!rota) return;
@@ -71,6 +76,12 @@ async function rotearInteracao(interaction) {
   try {
     await rota[1](interaction);
   } catch (e) {
+    if (e?.code === INTERACAO_VENCIDA) {
+      // Lentidão da rede ou da hospedagem, não erro do botão: basta clicar de novo
+      console.warn(`[Vendas/Interação] "${interaction.customId}" venceu: o clique chegou ao bot após ` +
+        `${chegouEm - interaction.createdTimestamp} ms e a resposta falhou ${Date.now() - chegouEm} ms depois.`);
+      return;
+    }
     console.error(`[Vendas/Interação] Erro em "${interaction.customId}":`, e);
     logStaff(Cores.erro, '🛑 Erro inesperado numa interação',
       { Usuário: `<@${interaction.user?.id}>`, Botão: `${interaction.customId}`, Canal: interaction.channelId && `<#${interaction.channelId}>` },
