@@ -22,6 +22,7 @@ Bot de loja para Discord com pagamento por **Pix (Mercado Pago)** e **entrega au
 - **Nova tentativa de entrega**: se a DM do cliente estiver fechada, o pagamento fica garantido e ele tenta de novo com um botão.
 - **Suporte (tickets)**: painel com menu de categorias, canal privado por membro (um por vez), botões Atender / Gerenciar (dar e tirar acesso) / Encerrar com motivo, transcript em HTML no log e avaliação do atendimento na DM, postada num canal público.
 - **Verificação de inscrito no YouTube**: o membro envia um print por formulário, uma IA de visão (Groq) confere se ele está inscrito no canal e o cargo de Inscrito sai na hora. Casos duvidosos vão para a staff aprovar ou recusar.
+- **Honeypot para contas hackeadas**: quem manda mensagem no canal-isca é banido na hora, com as mensagens recentes apagadas, e o caso vai para um log com o botão **Desbanir**.
 - **Nota média** de cada produto no menu e na tela do produto, calculada com as avaliações das compras.
 - **Promoção com prazo** (`/produto promocao`): preço riscado no carrinho até a data, depois volta sozinho.
 - **Lembrete do Pix**: `LEMBRETE_PIX_MIN` minutos antes de expirar, o cliente é marcado no carrinho.
@@ -74,6 +75,7 @@ O `.env` **nunca** vai para o git. Na hospedagem, configure essas variáveis no 
 - Permissões: **Gerenciar Canais**, **Gerenciar Cargos**, **Enviar Mensagens**, **Anexar Arquivos** e **Inserir Links**.
 - O bot precisa ver a categoria dos carrinhos, a categoria dos tickets e os canais de log, anúncio e avaliações.
 - O cargo do bot precisa ficar **acima** do cargo de Inscrito (`CARGO_INSCRITO_ID`). Se não estiver, aparece um aviso no console ao ligar.
+- Honeypot: o bot precisa de **Banir Membros**, ver o canal-isca e ficar acima dos cargos de quem vai banir.
 
 ## Configuração
 
@@ -164,6 +166,7 @@ Os comandos de admin ficam agrupados por assunto: digite `/produto` e o Discord 
 | `/ticket ranking` | Ranking da staff (padrão: últimos 7 dias), só para você |
 | `/youtube painel` | Envia o painel de verificação de inscrito no canal atual |
 | `/youtube resetar` | Tira a verificação de alguém (opcionalmente o cargo também) para ele verificar de novo |
+| `/honeypot aviso` | Publica o aviso "Não envie mensagens neste canal" no canal-isca (opcional: apaga uma mensagem antiga pelo ID) |
 
 ### Staff e membros
 
@@ -284,6 +287,16 @@ Nas categorias fora de `MOTIVOS_SEM_IA` (por padrão, todas menos "Problema com 
 - Quem já tem o cargo não consegue verificar de novo. Quem foi verificado e perdeu o cargo recebe de volta ao clicar, sem nova análise.
 - **Limite da Groq** (plano gratuito: ~8 mil tokens por minuto, cerca de 3 prints): o bot faz no máximo `GROQ_POR_MINUTO` análises por minuto, uma por vez, numa fila de até `GROQ_FILA_MAX` pessoas. Se a Groq responder 429, ele pausa pelo tempo do `retry-after` e avisa o membro, sem contar como tentativa.
 
+## Honeypot (contas hackeadas)
+
+Contas invadidas costumam mandar spam em todos os canais. O `HONEYPOT_CANAL_ID` é um canal-isca onde ninguém deve escrever: quem manda mensagem nele é **banido na hora** e as mensagens dele das últimas `HONEYPOT_APAGAR_SEG` segundos (padrão 24 h, máx. 7 dias) são apagadas no servidor todo.
+
+- O log vai para o `LOG_HONEYPOT_ID`, num cartão com o usuário, a idade da conta, quando entrou no servidor e o texto da mensagem. O botão **Desbanir** (só staff e donos) tira o ban quando o dono recupera a conta.
+- **Não são banidos** (a mensagem fica, para a staff deixar um aviso no canal): bots, webhooks, donos (`OWNER_IDS`), o dono do servidor, a staff (`CARGOS_STAFF_TICKET`) e quem tem **Gerenciar mensagens**.
+- Se o ban falhar (cargo da pessoa acima do bot, sem permissão), a mensagem é apagada e o log sai em amarelo com o motivo.
+- Várias mensagens seguidas da mesma conta geram um ban e um log só.
+- `/honeypot aviso` publica no canal-isca o cartão "Não envie mensagens neste canal". A opção `apagar_mensagem` recebe o ID de uma mensagem antiga do canal para apagar no mesmo passo.
+
 ## Dados (`data/`)
 
 O bot guarda tudo em arquivos JSON na pasta `data/`, que ele cria sozinho.
@@ -331,7 +344,7 @@ modules/
   dados/              JSONs (armazenamento e histórico de vendas) e arquivos dos produtos
   servicos/           Regras: estoque, cupons, comissões, Mercado Pago, pagamentos,
                       entrega, reembolsos, relatório, emojis, bloqueios, tickets,
-                      transcript, Groq, IA do suporte e verificação do YouTube
+                      transcript, Groq, IA do suporte, verificação do YouTube e honeypot
   carrinho/           Estado de cada carrinho, preço e fechamento por inatividade
   interacoes/         Botões, menus e formulários (rotas.js distribui para cada um)
   comandos/           Comandos de barra (/produto, /cupom, /vendas... com subcomandos)

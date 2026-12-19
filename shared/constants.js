@@ -173,6 +173,16 @@ module.exports = {
   // no CANAL_STAFF_ID, com botões Aprovar e Recusar. null desliga.
   CONFIANCA_REVISAO: 0.6,
 
+  // ─── Honeypot (contas hackeadas) ─────────────────────────────────────────
+  // Canal-isca: quem mandar mensagem nele é banido na hora (contas invadidas
+  // costumam postar spam em todos os canais). Dono, staff, bots e quem tem
+  // "Gerenciar mensagens" só têm a mensagem apagada, sem ban.
+  HONEYPOT_CANAL_ID: '1583650382805209179',
+  // Log de cada ban, com botão "Desbanir" para quando o dono recuperar a conta
+  LOG_HONEYPOT_ID: '1463653406127423509',
+  // Mensagens da pessoa apagadas no servidor todo ao banir (máx. 604800 = 7 dias)
+  HONEYPOT_APAGAR_SEG: 86400, // últimas 24 h
+
   // ─── Donos (acesso aos comandos de admin) ────────────────────────────────
   OWNER_IDS: new Set([BigInt('905874224437157959')]),
 };

@@ -7,7 +7,7 @@
 //   dados/      JSONs (armazenamento e histórico) e arquivos dos produtos
 //   servicos/   regras: estoque, cupons, comissões, Mercado Pago, pagamentos,
 //               entrega, reembolsos, relatório, emojis, bloqueios, tickets,
-//               transcript, Groq, IA do suporte e verificação do YouTube
+//               transcript, Groq, IA do suporte, verificação do YouTube e honeypot
 //   carrinho/   estado de cada carrinho e fechamento por inatividade
 //   interacoes/ botões, menus e formulários (rotas.js distribui)
 //   comandos/   comandos de barra
@@ -21,6 +21,7 @@ const { limparCuponsPessoais } = require('./servicos/cupons');
 const { conferirEmojis } = require('./servicos/emojis');
 const { reconciliarTickets, aoApagarCanal } = require('./servicos/tickets');
 const { aoMensagem: aoMensagemTicket, cancelarEspera } = require('./servicos/iaTickets');
+const { aoMensagem: aoMensagemHoneypot, conferirHoneypot } = require('./servicos/honeypot');
 const { groqDisponivel } = require('./servicos/groq');
 const { CARGO_INSCRITO_ID } = require('../shared/constants');
 const { esquecerEstado } = require('./carrinho/estado');
@@ -36,6 +37,7 @@ function registrar(client) {
 
   client.on(Events.InteractionCreate, rotearInteracao);
   client.on(Events.MessageCreate, aoMensagemTicket); // IA do suporte (só age em ticket com a IA ativa)
+  client.on(Events.MessageCreate, aoMensagemHoneypot); // canal-isca: bane contas hackeadas
   client.on(Events.ChannelDelete, canal => {
     esquecerEstado(canal.id); esquecerAtividade(canal.id); cancelarEspera(canal.id); aoApagarCanal(canal);
   });
@@ -51,6 +53,7 @@ function registrar(client) {
     try { reconciliarTickets(); }
     catch (e) { console.error('[Tickets] Erro ao conferir tickets abertos:', e); }
     conferirCargoInscrito(client);
+    conferirHoneypot(client).catch(e => console.error('[Honeypot] Erro ao conferir o canal:', e.message));
     iniciarTarefas();
   });
 

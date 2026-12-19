@@ -14,6 +14,7 @@ const { handleAvaliacao } = require('./avaliacao');
 const { handleModalProduto } = require('./cadastroProduto');
 const tickets = require('./tickets');
 const { handleBotaoVerificar, handleModalVerificacao, handleRevisao } = require('./youtube');
+const { handleDesbanir } = require('../servicos/honeypot');
 const { Cores, CATEGORIA_VENDAS_ID } = require('../../shared/constants');
 
 /**
@@ -61,6 +62,8 @@ const ROTAS = [
   [i => i.isModalSubmit() && i.customId === ID.YT_MODAL,           handleModalVerificacao],
   [i => i.isButton() && i.customId.startsWith(ID.YT_REVISAO),      handleRevisao],
   [i => i.isModalSubmit() && i.customId.startsWith(ID.YT_REVISAO), handleRevisao],
+  // Honeypot
+  [i => i.isButton() && i.customId.startsWith(ID.HONEYPOT_DESBANIR), handleDesbanir],
 ];
 
 // O Discord só aceita a primeira resposta até 3 s depois do clique; passou

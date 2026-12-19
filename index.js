@@ -17,7 +17,7 @@ const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,         // canais, cargos e emojis
     GatewayIntentBits.GuildMembers,   // mantém atualizados os cargos do próprio bot
-    GatewayIntentBits.GuildMessages,  // mensagens nos canais (IA do suporte)
+    GatewayIntentBits.GuildMessages,  // mensagens nos canais (IA do suporte e honeypot)
     GatewayIntentBits.MessageContent, // o texto delas (privilegiada: já ligada no Developer Portal)
   ],
   // Economia de RAM: o bot não precisa lembrar de mensagens, membros, etc.

@@ -31,6 +31,8 @@ const ID = {
   YT_VERIFICAR:    'yt_verificar',
   YT_MODAL:        'yt_modal',
   YT_REVISAO:      'ytrev_',             // <a|r|m>_<userId>: Aprovar, Recusar e o formulário do motivo (chat da staff)
+  // Honeypot
+  HONEYPOT_DESBANIR: 'hp_desbanir_',     // + userId (log do honeypot)
 };
 
 module.exports = { ID };
