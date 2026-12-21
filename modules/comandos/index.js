@@ -8,12 +8,12 @@ const { cupom } = require('./cupons');
 const { codigo, comissao, minhascomissoes } = require('./comissoes');
 const { vendas, darp } = require('./vendas');
 const { cliente } = require('./clientes');
-const { ram } = require('./sistema');
+const { ram, antilink } = require('./sistema');
 const { ticket, youtube, honeypot } = require('./atendimento');
 
 const COMANDOS = [
   vendas, produto, estoque, chaves, cupom, codigo, comissao, cliente, ticket, youtube, honeypot,
-  minhascomissoes, darp, ram,
+  minhascomissoes, darp, ram, antilink,
 ];
 
 module.exports = { COMANDOS };

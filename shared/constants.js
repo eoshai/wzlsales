@@ -173,6 +173,8 @@ module.exports = {
   // no CANAL_STAFF_ID, com botões Aprovar e Recusar. null desliga.
   CONFIANCA_REVISAO: 0.6,
 
+  LOG_ANTILINK_ID: '1463653406127423509',
+
   // ─── Honeypot (contas hackeadas) ─────────────────────────────────────────
   // Canal-isca: quem mandar mensagem nele é banido na hora (contas invadidas
   // costumam postar spam em todos os canais). Dono, staff, bots e quem tem

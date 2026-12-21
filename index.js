@@ -1,6 +1,6 @@
 // index.js
 require('dotenv').config();
-const { Client, GatewayIntentBits, Events, MessageFlags, Options } = require('discord.js');
+const { Client, GatewayIntentBits, Events, MessageFlags, Options, Partials } = require('discord.js');
 const { registrar } = require('./modules/registrar');
 const { resumo } = require('./modules/nucleo/memoria');
 
@@ -10,14 +10,12 @@ const { resumo } = require('./modules/nucleo/memoria');
 const soOBot = item => item.id === item.client.user?.id;
 
 const client = new Client({
-  // Botões, menus, formulários e comandos chegam sem intent nenhuma. As
-  // mensagens só são recebidas para a IA do suporte responder nos tickets: o
-  // handler descarta na hora o que não é de um ticket com a IA ativa, e nada
-  // fica em cache (MessageManager: 0).
+  // O anti-links também recebe edições sem guardar as mensagens em cache.
+  partials: [Partials.Message],
   intents: [
     GatewayIntentBits.Guilds,         // canais, cargos e emojis
     GatewayIntentBits.GuildMembers,   // mantém atualizados os cargos do próprio bot
-    GatewayIntentBits.GuildMessages,  // mensagens nos canais (IA do suporte e honeypot)
+    GatewayIntentBits.GuildMessages,  // IA do suporte, honeypot e anti-links
     GatewayIntentBits.MessageContent, // o texto delas (privilegiada: já ligada no Developer Portal)
   ],
   // Economia de RAM: o bot não precisa lembrar de mensagens, membros, etc.

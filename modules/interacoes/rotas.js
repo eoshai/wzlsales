@@ -15,6 +15,7 @@ const { handleModalProduto } = require('./cadastroProduto');
 const tickets = require('./tickets');
 const { handleBotaoVerificar, handleModalVerificacao, handleRevisao } = require('./youtube');
 const { handleDesbanir } = require('../servicos/honeypot');
+const { configurarAntilink } = require('./antilink');
 const { Cores, CATEGORIA_VENDAS_ID } = require('../../shared/constants');
 
 /**
@@ -64,6 +65,9 @@ const ROTAS = [
   [i => i.isModalSubmit() && i.customId.startsWith(ID.YT_REVISAO), handleRevisao],
   // Honeypot
   [i => i.isButton() && i.customId.startsWith(ID.HONEYPOT_DESBANIR), handleDesbanir],
+  // Anti-links
+  [i => i.isButton() && [ID.ANTILINK_ATIVAR, ID.ANTILINK_DESATIVAR, ID.ANTILINK_LIMPAR].includes(i.customId), configurarAntilink],
+  [i => i.isChannelSelectMenu() && i.customId === ID.ANTILINK_CANAIS, configurarAntilink],
 ];
 
 // O Discord só aceita a primeira resposta até 3 s depois do clique; passou
@@ -72,7 +76,7 @@ const INTERACAO_VENCIDA = 10062;
 
 async function rotearInteracao(interaction) {
   const chegouEm = Date.now();
-  if (!interaction.isButton() && !interaction.isStringSelectMenu() && !interaction.isUserSelectMenu() && !interaction.isModalSubmit()) return;
+  if (!interaction.isMessageComponent() && !interaction.isModalSubmit()) return;
   const rota = ROTAS.find(([combina]) => combina(interaction));
   if (!rota) return;
   if (interaction.channel?.parentId === CATEGORIA_VENDAS_ID) marcarAtividade(interaction.channel);

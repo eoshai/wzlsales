@@ -33,6 +33,10 @@ const ID = {
   YT_REVISAO:      'ytrev_',             // <a|r|m>_<userId>: Aprovar, Recusar e o formulário do motivo (chat da staff)
   // Honeypot
   HONEYPOT_DESBANIR: 'hp_desbanir_',     // + userId (log do honeypot)
+  ANTILINK_ATIVAR:    'al_ativar',
+  ANTILINK_DESATIVAR: 'al_desativar',
+  ANTILINK_CANAIS:    'al_canais',
+  ANTILINK_LIMPAR:    'al_limpar',
 };
 
 module.exports = { ID };

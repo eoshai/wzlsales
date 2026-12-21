@@ -22,6 +22,7 @@ Bot de loja para Discord com pagamento por **Pix (Mercado Pago)** e **entrega au
 - **Nova tentativa de entrega**: se a DM do cliente estiver fechada, o pagamento fica garantido e ele tenta de novo com um botão.
 - **Suporte (tickets)**: painel com menu de categorias, canal privado por membro (um por vez), botões Atender / Gerenciar (dar e tirar acesso) / Encerrar com motivo, transcript em HTML no log e avaliação do atendimento na DM, postada num canal público.
 - **Verificação de inscrito no YouTube**: o membro envia um print por formulário, uma IA de visão (Groq) confere se ele está inscrito no canal e o cargo de Inscrito sai na hora. Casos duvidosos vão para a staff aprovar ou recusar.
+- **Anti-links** com painel privado em Components V2, canais liberados e registros de moderação.
 - **Honeypot para contas hackeadas**: quem manda mensagem no canal-isca é banido na hora, com as mensagens recentes apagadas, e o caso vai para um log com o botão **Desbanir**.
 - **Nota média** de cada produto no menu e na tela do produto, calculada com as avaliações das compras.
 - **Promoção com prazo** (`/produto promocao`): preço riscado no carrinho até a data, depois volta sozinho.
@@ -46,7 +47,7 @@ Com um cupom de 100%, o botão vira **Resgatar** e a entrega é feita sem Pix.
 ## Requisitos
 
 - **Node.js 18** ou mais novo.
-- Um bot no [Discord Developer Portal](https://discord.com/developers/applications) com as intents **Server Members** e **Message Content** ativadas. A Message Content é usada no **transcript dos tickets** e pela **IA do suporte**, que lê as mensagens dos tickets em tempo real.
+- Um bot no [Discord Developer Portal](https://discord.com/developers/applications) com as intents **Server Members** e **Message Content** ativadas. O transcript dos tickets, a IA do suporte e o anti-links usam **Message Content**.
 - Uma conta no **Mercado Pago** com chave Pix cadastrada e uma aplicação em [Suas integrações](https://www.mercadopago.com.br/developers/panel/app).
 
 ## Instalação
@@ -75,6 +76,7 @@ O `.env` **nunca** vai para o git. Na hospedagem, configure essas variáveis no 
 - Permissões: **Gerenciar Canais**, **Gerenciar Cargos**, **Enviar Mensagens**, **Anexar Arquivos** e **Inserir Links**.
 - O bot precisa ver a categoria dos carrinhos, a categoria dos tickets e os canais de log, anúncio e avaliações.
 - O cargo do bot precisa ficar **acima** do cargo de Inscrito (`CARGO_INSCRITO_ID`). Se não estiver, aparece um aviso no console ao ligar.
+- Para o anti-links, dê ao bot **Ver canal** e **Gerenciar mensagens** nos canais protegidos e **Ver canal** e **Enviar mensagens** no canal de logs.
 - Honeypot: o bot precisa de **Banir Membros**, ver o canal-isca e ficar acima dos cargos de quem vai banir.
 
 ## Configuração
@@ -167,6 +169,7 @@ Os comandos de admin ficam agrupados por assunto: digite `/produto` e o Discord 
 | `/youtube painel` | Envia o painel de verificação de inscrito no canal atual |
 | `/youtube resetar` | Tira a verificação de alguém (opcionalmente o cargo também) para ele verificar de novo |
 | `/honeypot aviso` | Publica o aviso "Não envie mensagens neste canal" no canal-isca (opcional: apaga uma mensagem antiga pelo ID) |
+| `/antilink` | Abre o painel privado para ativar ou desativar o bloqueio e escolher os canais liberados |
 
 ### Staff e membros
 
@@ -287,6 +290,18 @@ Nas categorias fora de `MOTIVOS_SEM_IA` (por padrão, todas menos "Problema com 
 - Quem já tem o cargo não consegue verificar de novo. Quem foi verificado e perdeu o cargo recebe de volta ao clicar, sem nova análise.
 - **Limite da Groq** (plano gratuito: ~8 mil tokens por minuto, cerca de 3 prints): o bot faz no máximo `GROQ_POR_MINUTO` análises por minuto, uma por vez, numa fila de até `GROQ_FILA_MAX` pessoas. Se a Groq responder 429, ele pausa pelo tempo do `retry-after` e avisa o membro, sem contar como tentativa.
 
+## Anti-links
+
+A proteção começa **desativada** em cada servidor. Para configurar, use uma conta em `OWNER_IDS`.
+
+1. Abra `/antilink` e escolha até 25 canais onde os membros podem postar links. A liberação inclui os tópicos desses canais e as publicações dos fóruns selecionados.
+2. Clique em **Ativar**. Sem exceções, o filtro vale em todos os canais que o bot consegue ler, inclusive tickets e carrinhos. O canal-isca segue a regra do honeypot.
+3. Para alterar as exceções, abra o seletor novamente ou clique em **Limpar exceções**. Cada alteração é salva automaticamente. **Desativar** preserva a lista.
+
+O bot apaga mensagens novas ou editadas com URLs, convites do Discord e domínios reconhecidos mesmo sem `https://`. A regra vale também para donos e equipe. Bots, webhooks, mensagens de sistema e DMs ficam de fora. O anti-links não aplica banimentos.
+
+O canal `1463653406127423509` (`LOG_ANTILINK_ID`) recebe as alterações do painel, as exclusões e as falhas ao excluir. O registro identifica o autor, o canal, a mensagem e o primeiro domínio detectado, sem reproduzir o texto da conversa.
+
 ## Honeypot (contas hackeadas)
 
 Contas invadidas costumam mandar spam em todos os canais. O `HONEYPOT_CANAL_ID` é um canal-isca onde ninguém deve escrever: quem manda mensagem nele é **banido na hora** e as mensagens dele das últimas `HONEYPOT_APAGAR_SEG` segundos (padrão 24 h, máx. 7 dias) são apagadas no servidor todo.
@@ -310,6 +325,7 @@ O bot guarda tudo em arquivos JSON na pasta `data/`, que ele cria sozinho.
 | `pagamentos.json` | Pix e entregas, inclusive os em andamento (os encerrados somem após 30 dias) |
 | `vendas.json` | Histórico **permanente** de vendas (relatório e reembolsos). Na primeira vez, é criado com as vendas dos últimos 30 dias do `pagamentos.json` |
 | `bloqueados.json` | Clientes bloqueados |
+| `antilink.json` | Estado do anti-links e IDs dos canais liberados por servidor |
 | `loja.json` | Se as vendas estão paralisadas |
 | `tickets.json` | Tickets abertos e o contador do número (os fechados vão para o log, com o transcript) |
 | `youtube.json` | Quem já teve a inscrição no YouTube verificada e os prints em revisão |
@@ -344,7 +360,7 @@ modules/
   dados/              JSONs (armazenamento e histórico de vendas) e arquivos dos produtos
   servicos/           Regras: estoque, cupons, comissões, Mercado Pago, pagamentos,
                       entrega, reembolsos, relatório, emojis, bloqueios, tickets,
-                      transcript, Groq, IA do suporte, verificação do YouTube e honeypot
+                      transcript, Groq, IA do suporte, YouTube, honeypot e anti-links
   carrinho/           Estado de cada carrinho, preço e fechamento por inatividade
   interacoes/         Botões, menus e formulários (rotas.js distribui para cada um)
   comandos/           Comandos de barra (/produto, /cupom, /vendas... com subcomandos)

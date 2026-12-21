@@ -5,6 +5,12 @@ const { responder } = require('../nucleo/discord');
 const memoria = require('../nucleo/memoria');
 const { comando } = require('./base');
 const { ALERTA_RAM_MB } = require('../../shared/constants');
+const { abrirPainel } = require('../interacoes/antilink');
+
+const antilink = comando(new SlashCommandBuilder()
+  .setName('antilink')
+  .setDescription('Configura o bloqueio de links e os canais liberados (Admin)'),
+abrirPainel);
 
 const ram = comando(new SlashCommandBuilder()
   .setName('ram')
@@ -21,4 +27,4 @@ async interaction => {
   ].join('\n'));
 });
 
-module.exports = { ram };
+module.exports = { ram, antilink };

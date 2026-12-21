@@ -21,6 +21,7 @@ const ARQUIVOS = {
   // existe: ao ligar, é criado a partir do pagamentos.json (ver historico.js)
   vendas:     { arquivo: 'vendas.json',           padrao: null },
   bloqueados: { arquivo: 'bloqueados.json',       padrao: () => ({}) },
+  antilink:   { arquivo: 'antilink.json',         padrao: () => ({}) },
   loja:       { arquivo: 'loja.json',             padrao: () => ({ fechada: false }) },
   // Tickets abertos (por canal) e o contador do número (#0077)
   tickets:    { arquivo: 'tickets.json',          padrao: () => ({ contador: 0, abertos: {} }) },
@@ -50,11 +51,11 @@ function ler(nome) {
 }
 
 function gravar(nome, dado) {
-  cacheDados.set(nome, dado);
   const destino = path.join(PASTA_DATA, ARQUIVOS[nome].arquivo);
   const tmp     = `${destino}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(dado, null, 2), 'utf8');
   fs.renameSync(tmp, destino);
+  cacheDados.set(nome, dado);
 }
 
 const produtos   = () => ler('produtos');

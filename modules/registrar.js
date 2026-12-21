@@ -7,7 +7,7 @@
 //   dados/      JSONs (armazenamento e histórico) e arquivos dos produtos
 //   servicos/   regras: estoque, cupons, comissões, Mercado Pago, pagamentos,
 //               entrega, reembolsos, relatório, emojis, bloqueios, tickets,
-//               transcript, Groq, IA do suporte, verificação do YouTube e honeypot
+//               transcript, Groq, IA do suporte, YouTube, honeypot e anti-links
 //   carrinho/   estado de cada carrinho e fechamento por inatividade
 //   interacoes/ botões, menus e formulários (rotas.js distribui)
 //   comandos/   comandos de barra
@@ -22,6 +22,7 @@ const { conferirEmojis } = require('./servicos/emojis');
 const { reconciliarTickets, aoApagarCanal } = require('./servicos/tickets');
 const { aoMensagem: aoMensagemTicket, cancelarEspera } = require('./servicos/iaTickets');
 const { aoMensagem: aoMensagemHoneypot, conferirHoneypot } = require('./servicos/honeypot');
+const { aoMensagem: aoMensagemAntilink } = require('./servicos/antilink');
 const { groqDisponivel } = require('./servicos/groq');
 const { CARGO_INSCRITO_ID } = require('../shared/constants');
 const { esquecerEstado } = require('./carrinho/estado');
@@ -36,7 +37,12 @@ function registrar(client) {
   if (!groqDisponivel()) console.warn('[YouTube] GROQ_API_KEY não definida no .env: a verificação de inscrito fica desligada.');
 
   client.on(Events.InteractionCreate, rotearInteracao);
-  client.on(Events.MessageCreate, aoMensagemTicket); // IA do suporte (só age em ticket com a IA ativa)
+  client.on(Events.MessageCreate, async message => {
+    if (!await aoMensagemAntilink(message)) aoMensagemTicket(message);
+  });
+  client.on(Events.MessageUpdate, (_, message) => {
+    if (message.editedTimestamp) return aoMensagemAntilink(message);
+  });
   client.on(Events.MessageCreate, aoMensagemHoneypot); // canal-isca: bane contas hackeadas
   client.on(Events.ChannelDelete, canal => {
     esquecerEstado(canal.id); esquecerAtividade(canal.id); cancelarEspera(canal.id); aoApagarCanal(canal);
