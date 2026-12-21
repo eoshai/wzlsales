@@ -68,6 +68,7 @@ const ROTAS = [
   // Anti-links
   [i => i.isButton() && [ID.ANTILINK_ATIVAR, ID.ANTILINK_DESATIVAR, ID.ANTILINK_LIMPAR].includes(i.customId), configurarAntilink],
   [i => i.isChannelSelectMenu() && i.customId === ID.ANTILINK_CANAIS, configurarAntilink],
+  [i => i.isMentionableSelectMenu() && i.customId === ID.ANTILINK_MEMBROS, configurarAntilink],
 ];
 
 // O Discord só aceita a primeira resposta até 3 s depois do clique; passou

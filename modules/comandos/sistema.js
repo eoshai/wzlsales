@@ -9,7 +9,7 @@ const { abrirPainel } = require('../interacoes/antilink');
 
 const antilink = comando(new SlashCommandBuilder()
   .setName('antilink')
-  .setDescription('Configura o bloqueio de links e os canais liberados (Admin)'),
+  .setDescription('Configura o bloqueio de links e as exceções (Admin)'),
 abrirPainel);
 
 const ram = comando(new SlashCommandBuilder()

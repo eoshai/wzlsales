@@ -5,10 +5,14 @@ const { ID } = require('../ids');
 const { configuracao, salvar, enviarLog } = require('../servicos/antilink');
 const { painelAntilink, logConfiguracao } = require('../telas/antilink');
 
-// Um canal excluído enquanto o bot estava offline não pode ser pré-selecionado.
+// Um canal ou cargo excluído enquanto o bot estava offline não pode ser pré-selecionado.
 function configAtual(guild) {
-  const { ativo, canais } = configuracao(guild.id);
-  return { ativo, canais: canais.filter(id => guild.channels.cache.has(id)) };
+  const config = configuracao(guild.id);
+  return {
+    ...config,
+    canais: config.canais.filter(id => guild.channels.cache.has(id)),
+    cargos: config.cargos.filter(id => guild.roles.cache.has(id)),
+  };
 }
 
 function abrirPainel(interaction) {
@@ -25,7 +29,7 @@ async function configurarAntilink(interaction) {
   switch (customId) {
     case ID.ANTILINK_ATIVAR: config.ativo = true; break;
     case ID.ANTILINK_DESATIVAR: config.ativo = false; break;
-    case ID.ANTILINK_LIMPAR: config.canais = []; break;
+    case ID.ANTILINK_LIMPAR: Object.assign(config, { canais: [], cargos: [], pessoas: [] }); break;
     case ID.ANTILINK_CANAIS:
       if (values.includes(HONEYPOT_CANAL_ID)) {
         return avisar(interaction, ['erro', 'O canal-isca bane quem enviar mensagens. Escolha outro canal.']);
@@ -34,6 +38,13 @@ async function configurarAntilink(interaction) {
         return avisar(interaction, ['erro', 'Selecione até 25 canais deste servidor.']);
       }
       config.canais = [...new Set(values)];
+      break;
+    case ID.ANTILINK_MEMBROS:
+      if (values.includes(guild.id)) { // O cargo @everyone tem o mesmo ID do servidor.
+        return avisar(interaction, ['erro', 'Liberar @everyone anularia a proteção. Para isso, use **Desativar**.']);
+      }
+      config.cargos = values.filter(id => interaction.roles.has(id));
+      config.pessoas = values.filter(id => interaction.users.has(id));
       break;
     default: return;
   }

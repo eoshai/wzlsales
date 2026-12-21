@@ -19,6 +19,7 @@ const comando = COMANDOS.find(c => c.data.name === 'antilink');
 const dono = String([...OWNER_IDS][0]);
 const autor = '444444444444444444';
 const canal = '222222222222222222';
+const cargo = '555555555555555555';
 
 function servidor(id) {
   const logs = [];
@@ -28,14 +29,18 @@ function servidor(id) {
       return { send: payload => logs.push({ destino, payload }) };
     },
   };
-  return { id, channels, logs };
+  return { id, channels, logs, roles: { cache: new Map([[id, {}], [cargo, {}]]) }, members: { cache: new Map() } };
 }
 
 function clique(guild, customId, values, userId = dono) {
   const menu = customId === ID.ANTILINK_CANAIS;
+  const membros = customId === ID.ANTILINK_MEMBROS;
   return {
     guild, user: { id: userId }, customId, values,
-    isMessageComponent: () => true, isButton: () => !menu, isChannelSelectMenu: () => menu,
+    isMessageComponent: () => true, isButton: () => !menu && !membros, isChannelSelectMenu: () => menu,
+    isMentionableSelectMenu: () => membros,
+    roles: new Map((values ?? []).filter(id => id === cargo || id === guild.id).map(id => [id, {}])),
+    users: new Map((values ?? []).filter(id => id === autor).map(id => [id, {}])),
     isStringSelectMenu: () => false, isModalSubmit: () => false, isUserSelectMenu: () => false,
     reply(payload) { this.resposta = payload; },
     update(payload) { this.painel = payload; },
@@ -67,7 +72,7 @@ test('comando e componentes são exclusivos do dono, com painel privado V2', asy
   assert.equal(abrir.resposta.flags, MessageFlags.Ephemeral | MessageFlags.IsComponentsV2);
   assert.deepEqual(validarLimites(abrir.resposta), []);
   const canais = Array.from({ length: 25 }, (_, i) => String(BigInt(canal) + BigInt(i)));
-  assert.deepEqual(validarLimites(painelAntilink({ ativo: true, canais })), []);
+  assert.deepEqual(validarLimites(painelAntilink({ ativo: true, canais, cargos: canais.slice(0, 12), pessoas: canais.slice(12) })), []);
 });
 
 test('seletor, ativação, limpeza e desativação preservam a configuração por servidor', async () => {
@@ -76,12 +81,12 @@ test('seletor, ativação, limpeza e desativação preservam a configuração po
   await rotearInteracao(selecao);
   assert.match(JSON.stringify(selecao.painel), /default_values/);
   await rotearInteracao(clique(guild, ID.ANTILINK_ATIVAR));
-  assert.deepEqual(configuracao(guild.id), { ativo: true, canais: [canal] });
-  assert.deepEqual(configuracao('3'), { ativo: false, canais: [] });
+  assert.deepEqual(configuracao(guild.id), { ativo: true, canais: [canal], cargos: [], pessoas: [] });
+  assert.deepEqual(configuracao('3'), { ativo: false, canais: [], cargos: [], pessoas: [] });
   await rotearInteracao(clique(guild, ID.ANTILINK_CANAIS, [HONEYPOT_CANAL_ID]));
   assert.deepEqual(configuracao(guild.id).canais, [canal]);
   await rotearInteracao(clique(guild, ID.ANTILINK_LIMPAR));
-  assert.deepEqual(configuracao(guild.id), { ativo: true, canais: [] });
+  assert.deepEqual(configuracao(guild.id), { ativo: true, canais: [], cargos: [], pessoas: [] });
   await rotearInteracao(clique(guild, ID.ANTILINK_DESATIVAR));
   assert.equal(configuracao(guild.id).ativo, false);
   assert.equal(guild.logs.length, 4);
@@ -102,6 +107,46 @@ test('ignora DMs, bots, webhooks, sistema, canal-isca, canais liberados e seus t
     { channel: { isThread: () => true, parentId: canal } },
   ]) assert.equal(await aoMensagem({ ...base, ...extra }), false);
   assert.equal(guild.logs.length, 0);
+});
+
+test('cargos e pessoas liberados podem enviar links em qualquer canal', async () => {
+  const guild = servidor('6');
+  let apagadas = 0, buscas = 0, cargosDoAutor = [cargo];
+  guild.members.fetch = async () => {
+    buscas++;
+    return { roles: { cache: new Map(cargosDoAutor.map(id => [id, {}])) } };
+  };
+  const mensagem = {
+    guild, author: { id: autor }, channelId: canal, content: 'discord.gg/abc',
+    async delete() { apagadas++; },
+  };
+  salvar(guild.id, { ativo: true, canais: [] }); // formato antigo, sem cargos e pessoas
+  assert.equal(await aoMensagem(mensagem), true);
+  assert.equal(buscas, 0);
+
+  const selecao = clique(guild, ID.ANTILINK_MEMBROS, [cargo, autor]);
+  await rotearInteracao(selecao);
+  assert.deepEqual(configuracao(guild.id), { ativo: true, canais: [], cargos: [cargo], pessoas: [autor] });
+  assert.match(JSON.stringify(selecao.painel), /"type":"role"/);
+  assert.match(JSON.stringify(selecao.painel), /"type":"user"/);
+  assert.equal(await aoMensagem(mensagem), false);
+
+  await rotearInteracao(clique(guild, ID.ANTILINK_MEMBROS, [cargo]));
+  assert.equal(await aoMensagem({ ...mensagem, content: 'sem links' }), false);
+  assert.equal(buscas, 0);
+  assert.equal(await aoMensagem(mensagem), false);
+  assert.equal(buscas, 1);
+  cargosDoAutor = [];
+  assert.equal(await aoMensagem(mensagem), true);
+  assert.equal(apagadas, 2);
+
+  const todos = clique(guild, ID.ANTILINK_MEMBROS, [guild.id]);
+  await rotearInteracao(todos);
+  assert.match(JSON.stringify(todos.resposta), /everyone/);
+  await rotearInteracao(clique(guild, ID.ANTILINK_MEMBROS, [autor], autor));
+  assert.deepEqual(configuracao(guild.id).cargos, [cargo]);
+  await rotearInteracao(clique(guild, ID.ANTILINK_LIMPAR));
+  assert.deepEqual(configuracao(guild.id).cargos, []);
 });
 
 test('apaga um envio uma vez e registra apenas o domínio, sem menções', async () => {

@@ -36,6 +36,7 @@ const ID = {
   ANTILINK_ATIVAR:    'al_ativar',
   ANTILINK_DESATIVAR: 'al_desativar',
   ANTILINK_CANAIS:    'al_canais',
+  ANTILINK_MEMBROS:   'al_membros',      // cargos e pessoas liberados
   ANTILINK_LIMPAR:    'al_limpar',
 };
 

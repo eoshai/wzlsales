@@ -1,10 +1,11 @@
 const linkify = require('linkifyjs');
 const { HONEYPOT_CANAL_ID, LOG_ANTILINK_ID } = require('../../shared/constants');
+const { buscarMembro } = require('../nucleo/discord');
 const { ler, gravar } = require('../dados/armazenamento');
 const { logBloqueio } = require('../telas/antilink');
 
 function configuracao(guildId) {
-  return ler('antilink')[guildId] ?? { ativo: false, canais: [] };
+  return { ativo: false, canais: [], cargos: [], pessoas: [], ...ler('antilink')[guildId] };
 }
 
 function salvar(guildId, config) {
@@ -32,16 +33,23 @@ function detectarDominio(texto) {
   }
 }
 
+// Membros não ficam em cache: os cargos são buscados só quando há link e cargo liberado.
+async function temCargoLiberado(message, cargos) {
+  if (!cargos.length) return false;
+  const membro = await buscarMembro(message.guild, message.author.id);
+  return Boolean(membro && cargos.some(id => membro.roles.cache.has(id)));
+}
+
 /** Retorna true se a mensagem deve ficar fora do atendimento automático. */
 async function aoMensagem(message) {
   if (!message.guild || !message.author || message.author.bot || message.webhookId || message.system) return false;
   if (!message.content || message.channelId === HONEYPOT_CANAL_ID) return false;
-  const { ativo, canais } = configuracao(message.guild.id);
-  if (!ativo || canais.includes(message.channelId)) return false;
+  const { ativo, canais, cargos, pessoas } = configuracao(message.guild.id);
+  if (!ativo || canais.includes(message.channelId) || pessoas.includes(message.author.id)) return false;
   if (message.channel?.isThread() && canais.includes(message.channel.parentId)) return false;
 
   const dominio = detectarDominio(message.content);
-  if (!dominio) return false;
+  if (!dominio || await temCargoLiberado(message, cargos)) return false;
 
   let falha;
   try {

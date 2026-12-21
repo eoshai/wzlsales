@@ -22,7 +22,7 @@ Bot de loja para Discord com pagamento por **Pix (Mercado Pago)** e **entrega au
 - **Nova tentativa de entrega**: se a DM do cliente estiver fechada, o pagamento fica garantido e ele tenta de novo com um botão.
 - **Suporte (tickets)**: painel com menu de categorias, canal privado por membro (um por vez), botões Atender / Gerenciar (dar e tirar acesso) / Encerrar com motivo, transcript em HTML no log e avaliação do atendimento na DM, postada num canal público.
 - **Verificação de inscrito no YouTube**: o membro envia um print por formulário, uma IA de visão (Groq) confere se ele está inscrito no canal e o cargo de Inscrito sai na hora. Casos duvidosos vão para a staff aprovar ou recusar.
-- **Anti-links** com painel privado em Components V2, canais liberados e registros de moderação.
+- **Anti-links** com painel privado em Components V2, canais, cargos e pessoas liberados e registros de moderação.
 - **Honeypot para contas hackeadas**: quem manda mensagem no canal-isca é banido na hora, com as mensagens recentes apagadas, e o caso vai para um log com o botão **Desbanir**.
 - **Nota média** de cada produto no menu e na tela do produto, calculada com as avaliações das compras.
 - **Promoção com prazo** (`/produto promocao`): preço riscado no carrinho até a data, depois volta sozinho.
@@ -169,7 +169,7 @@ Os comandos de admin ficam agrupados por assunto: digite `/produto` e o Discord 
 | `/youtube painel` | Envia o painel de verificação de inscrito no canal atual |
 | `/youtube resetar` | Tira a verificação de alguém (opcionalmente o cargo também) para ele verificar de novo |
 | `/honeypot aviso` | Publica o aviso "Não envie mensagens neste canal" no canal-isca (opcional: apaga uma mensagem antiga pelo ID) |
-| `/antilink` | Abre o painel privado para ativar ou desativar o bloqueio e escolher os canais liberados |
+| `/antilink` | Abre o painel privado para ativar ou desativar o bloqueio e escolher os canais, cargos e pessoas liberados |
 
 ### Staff e membros
 
@@ -295,10 +295,11 @@ Nas categorias fora de `MOTIVOS_SEM_IA` (por padrão, todas menos "Problema com 
 A proteção começa **desativada** em cada servidor. Para configurar, use uma conta em `OWNER_IDS`.
 
 1. Abra `/antilink` e escolha até 25 canais onde os membros podem postar links. A liberação inclui os tópicos desses canais e as publicações dos fóruns selecionados.
-2. Clique em **Ativar**. Sem exceções, o filtro vale em todos os canais que o bot consegue ler, inclusive tickets e carrinhos. O canal-isca segue a regra do honeypot.
-3. Para alterar as exceções, abra o seletor novamente ou clique em **Limpar exceções**. Cada alteração é salva automaticamente. **Desativar** preserva a lista.
+2. Se quiser, escolha até 25 cargos e pessoas (somados) que podem postar links em qualquer canal, inclusive tickets e carrinhos. O cargo @everyone não é aceito.
+3. Clique em **Ativar**. Sem exceções, o filtro vale em todos os canais que o bot consegue ler, inclusive tickets e carrinhos. O canal-isca segue a regra do honeypot.
+4. Para alterar as exceções, abra o seletor novamente. **Limpar exceções** remove os canais, cargos e pessoas. Cada alteração é salva automaticamente. **Desativar** preserva as listas.
 
-O bot apaga mensagens novas ou editadas com URLs, convites do Discord e domínios reconhecidos mesmo sem `https://`. A regra vale também para donos e equipe. Bots, webhooks, mensagens de sistema e DMs ficam de fora. O anti-links não aplica banimentos.
+O bot apaga mensagens novas ou editadas com URLs, convites do Discord e domínios reconhecidos mesmo sem `https://`. A regra vale também para donos e equipe, a menos que estejam nas exceções. Bots, webhooks, mensagens de sistema e DMs ficam de fora. O anti-links não aplica banimentos.
 
 O canal `1463653406127423509` (`LOG_ANTILINK_ID`) recebe as alterações do painel, as exclusões e as falhas ao excluir. O registro identifica o autor, o canal, a mensagem e o primeiro domínio detectado, sem reproduzir o texto da conversa.
 
@@ -325,7 +326,7 @@ O bot guarda tudo em arquivos JSON na pasta `data/`, que ele cria sozinho.
 | `pagamentos.json` | Pix e entregas, inclusive os em andamento (os encerrados somem após 30 dias) |
 | `vendas.json` | Histórico **permanente** de vendas (relatório e reembolsos). Na primeira vez, é criado com as vendas dos últimos 30 dias do `pagamentos.json` |
 | `bloqueados.json` | Clientes bloqueados |
-| `antilink.json` | Estado do anti-links e IDs dos canais liberados por servidor |
+| `antilink.json` | Estado do anti-links e IDs dos canais, cargos e pessoas liberados por servidor |
 | `loja.json` | Se as vendas estão paralisadas |
 | `tickets.json` | Tickets abertos e o contador do número (os fechados vão para o log, com o transcript) |
 | `youtube.json` | Quem já teve a inscrição no YouTube verificada e os prints em revisão |
