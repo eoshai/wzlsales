@@ -7,7 +7,8 @@
 //   dados/      JSONs (armazenamento e histórico) e arquivos dos produtos
 //   servicos/   regras: estoque, cupons, comissões, Mercado Pago, pagamentos,
 //               entrega, reembolsos, relatório, emojis, bloqueios, tickets,
-//               transcript, Groq, IA do suporte, YouTube, honeypot e anti-links
+//               transcript, Groq, IA do suporte, YouTube, honeypot, anti-links
+//               e mensagem de ano novo
 //   carrinho/   estado de cada carrinho e fechamento por inatividade
 //   interacoes/ botões, menus e formulários (rotas.js distribui)
 //   comandos/   comandos de barra
@@ -23,6 +24,7 @@ const { reconciliarTickets, aoApagarCanal } = require('./servicos/tickets');
 const { aoMensagem: aoMensagemTicket, cancelarEspera } = require('./servicos/iaTickets');
 const { aoMensagem: aoMensagemHoneypot, conferirHoneypot } = require('./servicos/honeypot');
 const { aoMensagem: aoMensagemAntilink } = require('./servicos/antilink');
+const { iniciarAnoNovo, pararAnoNovo } = require('./servicos/anoNovo');
 const { groqDisponivel } = require('./servicos/groq');
 const { CARGO_INSCRITO_ID } = require('../shared/constants');
 const { esquecerEstado } = require('./carrinho/estado');
@@ -63,7 +65,11 @@ function registrar(client) {
     iniciarTarefas();
   });
 
-  return { commands: COMANDOS, parar: pararTarefas };
+  client.once(Events.ClientReady, () => {
+    iniciarAnoNovo().catch(e => console.error('[AnoNovo] Erro ao agendar:', e));
+  });
+
+  return { commands: COMANDOS, parar: () => { pararTarefas(); pararAnoNovo(); } };
 }
 
 /** Avisa no console se o bot não consegue entregar o cargo de inscrito. */

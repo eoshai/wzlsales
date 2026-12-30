@@ -185,6 +185,16 @@ module.exports = {
   // Mensagens da pessoa apagadas no servidor todo ao banir (máx. 604800 = 7 dias)
   HONEYPOT_APAGAR_SEG: 86400, // últimas 24 h
 
+  // ─── Mensagem de ano novo (envio único) ──────────────────────────────────
+  ANO_NOVO_CANAL_ID: '1438262033001746452',     // canal oficial: recebe a mensagem
+  ANO_NOVO_SUGESTOES_ID: '1582453791066816652', // destino do botão (enviar sugestão)
+  // Onde as sugestões aparecem: só referência, nada é enviado nem aponta para ele
+  ANO_NOVO_SUGESTOES_LISTA_ID: '1582453151091396738',
+  ANO_NOVO_TESTES_ID: '1582378395939901481',    // recebe a prévia (/previaanonovo)
+  // Horários absolutos em UTC (Fortaleza = UTC-3)
+  ANO_NOVO_ENVIO_UTC:  '2027-01-01T03:00:00Z',  // 00:00 em Fortaleza
+  ANO_NOVO_LIMITE_UTC: '2027-01-01T15:00:00Z',  // 12:00 em Fortaleza: depois disso não envia
+
   // ─── Donos (acesso aos comandos de admin) ────────────────────────────────
   OWNER_IDS: new Set([BigInt('905874224437157959')]),
 };

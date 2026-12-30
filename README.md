@@ -169,6 +169,7 @@ Os comandos de admin ficam agrupados por assunto: digite `/produto` e o Discord 
 | `/youtube painel` | Envia o painel de verificação de inscrito no canal atual |
 | `/youtube resetar` | Tira a verificação de alguém (opcionalmente o cargo também) para ele verificar de novo |
 | `/honeypot aviso` | Publica o aviso "Não envie mensagens neste canal" no canal-isca (opcional: apaga uma mensagem antiga pelo ID) |
+| `/previaanonovo` | Envia a prévia da mensagem de ano novo no canal de testes, sem o @everyone (só o dono do servidor) |
 | `/antilink` | Abre o painel privado para ativar ou desativar o bloqueio e escolher os canais, cargos e pessoas liberados |
 
 ### Staff e membros
@@ -327,6 +328,7 @@ O bot guarda tudo em arquivos JSON na pasta `data/`, que ele cria sozinho.
 | `vendas.json` | Histórico **permanente** de vendas (relatório e reembolsos). Na primeira vez, é criado com as vendas dos últimos 30 dias do `pagamentos.json` |
 | `bloqueados.json` | Clientes bloqueados |
 | `antilink.json` | Estado do anti-links e IDs dos canais, cargos e pessoas liberados por servidor |
+| `ano_novo.json` | Registro do envio da mensagem de ano novo (evita envio duplicado) |
 | `loja.json` | Se as vendas estão paralisadas |
 | `tickets.json` | Tickets abertos e o contador do número (os fechados vão para o log, com o transcript) |
 | `youtube.json` | Quem já teve a inscrição no YouTube verificada e os prints em revisão |
@@ -338,6 +340,14 @@ O bot guarda tudo em arquivos JSON na pasta `data/`, que ele cria sozinho.
 - **Na hospedagem, use um disco persistente**, senão tudo some a cada reinício.
 - Faça backup da pasta de vez em quando.
 - O bot lê os JSONs ao ligar: edições manuais com ele ligado são sobrescritas.
+
+## Mensagem de ano novo
+
+Envio único no `ANO_NOVO_CANAL_ID`, em 01/01/2027 às 00:00 de Fortaleza (`ANO_NOVO_ENVIO_UTC`). O texto fica em `textos.js` (`anoNovo`).
+
+- O envio fica registrado em `data/ano_novo.json`. Antes de enviar, o bot também procura a mensagem no histórico do canal, então ela não sai duas vezes mesmo sem a pasta `data/`.
+- Se o bot ligar atrasado, envia até as 12:00 (`ANO_NOVO_LIMITE_UTC`). Se o envio falhar, tenta de novo a cada 5 minutos até esse prazo.
+- O bot precisa de **Ver canal**, **Enviar mensagens**, **Ver histórico de mensagens** e **Mencionar @everyone** no canal oficial. O que faltar aparece no console ao ligar (`[AnoNovo]`).
 
 ## Memória (RAM)
 
@@ -361,7 +371,7 @@ modules/
   dados/              JSONs (armazenamento e histórico de vendas) e arquivos dos produtos
   servicos/           Regras: estoque, cupons, comissões, Mercado Pago, pagamentos,
                       entrega, reembolsos, relatório, emojis, bloqueios, tickets,
-                      transcript, Groq, IA do suporte, YouTube, honeypot e anti-links
+                      transcript, Groq, IA do suporte, YouTube, honeypot, anti-links e ano novo
   carrinho/           Estado de cada carrinho, preço e fechamento por inatividade
   interacoes/         Botões, menus e formulários (rotas.js distribui para cada um)
   comandos/           Comandos de barra (/produto, /cupom, /vendas... com subcomandos)

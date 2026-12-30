@@ -31,6 +31,8 @@ const ARQUIVOS = {
   avaliacoes: { arquivo: 'avaliacoes.json',       padrao: () => ({}) },
   // Atendimentos encerrados dos últimos 90 dias (ranking da staff)
   suporte:    { arquivo: 'suporte_historico.json', padrao: () => ({ fechados: [], ultimoRanking: 0 }) },
+  // Registro do envio único da mensagem de ano novo. null = ainda não enviada
+  anoNovo:    { arquivo: 'ano_novo.json',         padrao: null },
 };
 
 fs.mkdirSync(PASTA_ARQUIVOS, { recursive: true });

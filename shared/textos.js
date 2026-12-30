@@ -437,4 +437,19 @@ module.exports = {
     erroAnalise:    ['erro',  'Não consegui analisar seu print agora.', 'Tente de novo em instantes.'],
     erroCargo:      ['alerta', 'Sua inscrição foi confirmada, mas não consegui entregar o cargo.', 'A equipe já foi avisada e vai resolver.'],
   },
+
+  // ─── Mensagem de ano novo ─────────────────────────────────────────────────
+  anoNovo: {
+    abertura:
+      '# O próximo projeto do canal pode ser ideia sua 👀\n' +
+      'Mas antes: **feliz ano novo, pessoal!** 🎆',
+    corpo:
+      'Obrigado a todo mundo que assistiu, comentou e participou do servidor em 2026. ' +
+      'Fazer vídeo e sistema pra Roblox dá trabalho, e ver vocês acompanhando faz valer a pena.\n\n' +
+      'Em 2027 tem mais vídeo e mais projeto de Roblox chegando. ' +
+      '***Clica no botão e manda o que você quer ver no canal!***\n\n' +
+      'Bom ano pra todos e suas famílias.',
+    botao:  'Enviar minha sugestão',
+    rodape: 'Mensagem de Shai WZL, enviada pelo bot',
+  },
 };
