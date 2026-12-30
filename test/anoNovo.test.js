@@ -64,7 +64,7 @@ test('mensagem tem a estrutura pedida e só o envio oficial menciona everyone', 
   assert.deepEqual(validarLimites(p), []);
   assert.deepEqual(p.allowedMentions, { parse: ['everyone'] });
   const [cartao, mencao] = p.components.map(c => c.toJSON());
-  assert.equal(cartao.accent_color, 0xFFD700);
+  assert.equal(cartao.accent_color ?? null, null);
   assert.deepEqual(cartao.components.map(c => c.type), [10, 14, 10, 1, 14, 10]);
   assert.ok(cartao.components.filter(c => c.type === 14).every(c => c.divider));
   assert.equal(cartao.components[0].content,
@@ -78,7 +78,7 @@ Bom ano pra todos e suas famílias.`);
   assert.equal(botao.url, 'https://discord.com/channels/999/1582453791066816652');
   assert.equal(botao.label, 'Enviar minha sugestão');
   assert.equal(botao.emoji.name, '💡');
-  assert.equal(cartao.components[5].content, '-# Mensagem de Shai WZL, enviada pelo bot');
+  assert.equal(cartao.components[5].content, '-# Mensagem de Shai, enviada pelo bot');
   assert.equal(mencao.content, '||@everyone||');
 
   const previa = telaAnoNovo('999');

@@ -450,6 +450,6 @@ module.exports = {
       '***Clica no botão e manda o que você quer ver no canal!***\n\n' +
       'Bom ano pra todos e suas famílias.',
     botao:  'Enviar minha sugestão',
-    rodape: 'Mensagem de Shai WZL, enviada pelo bot',
+    rodape: 'Mensagem de Shai, enviada pelo bot',
   },
 };

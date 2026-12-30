@@ -11,7 +11,6 @@ const Cores = {
   sucesso: 0x57F287, // verde: confirmações (fora do carrinho) e logs de sucesso
   aviso:   0xFEE75C, // amarelo: alertas e logs de atenção
   erro:    0xED4245, // vermelho: cancelamento e logs de erro
-  dourado: 0xFFD700, // dourado: mensagem de ano novo
 };
 
 // ─── Emojis personalizados do servidor (formato <:nome:id>) ────────────────

@@ -1,7 +1,7 @@
 // modules/telas/anoNovo.js
 // Mensagem de ano novo (envio único agendado em servicos/anoNovo.js).
 const TX = require('../../shared/textos').anoNovo;
-const { Cores, ANO_NOVO_SUGESTOES_ID } = require('../../shared/constants');
+const { ANO_NOVO_SUGESTOES_ID } = require('../../shared/constants');
 const { cartao, mensagemV2, texto, linha, botaoLink, linkCanal } = require('../ui');
 
 /**
@@ -11,7 +11,7 @@ const { cartao, mensagemV2, texto, linha, botaoLink, linkCanal } = require('../u
  */
 function telaAnoNovo(guildId, { mencionar = false } = {}) {
   const cartaoAnoNovo = cartao({
-    cor: Cores.dourado,
+    cor: null, // sem faixa colorida
     blocos: [
       TX.abertura,
       null,
