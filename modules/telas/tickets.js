@@ -41,6 +41,13 @@ function telaPainelTickets() {
   }));
 }
 
+/** Motivos de encerramento do ticket: os da categoria dele, se ela tiver, ou os gerais. */
+function motivosDeFechar(categoria) {
+  const visiveis = MOTIVOS_FECHAMENTO.filter(m => !m.oculto);
+  const proprios = visiveis.filter(m => m.categoria === categoria);
+  return proprios.length ? proprios : visiveis.filter(m => !m.categoria);
+}
+
 /** Resposta privada a quem abriu: link para o canal. */
 const ticketCriado = (guildId, canalId) => mensagemV2(cartao({
   cor:    null,
@@ -74,12 +81,13 @@ function cartaoTicket(t) {
     t.triagem && `🔎 **${T.triagem}:** ${t.ia ? T.triagemIa : T.triagemEquipe}`,
     `🕒 **${T.abertoEm}:** <t:${segundos}:R> · <t:${segundos}:f>`,
   ].filter(Boolean).join('\n');
-  const blocos = [null, dados];
+  const proprio = T.cartaoPorMotivo[t.motivo];
+  const blocos = [...(proprio ? [null, ...proprio.blocos] : []), null, dados];
   if (t.compras) blocos.push(null, blocoCompras(t.compras));
   return cartao({
     cor:    null,
-    titulo: `${EMOJIS.ticket} ${T.titulo(t.numero)}`,
-    intro:  t.triagem ? T.boasVindasIa(t.userId) : (T.boasVindasPorMotivo[t.motivo] ?? T.boasVindas)(t.userId),
+    titulo: `${EMOJIS.ticket} ${(proprio?.titulo ?? T.titulo)(t.numero)}`,
+    intro:  t.triagem ? T.boasVindasIa(t.userId) : (proprio?.intro ?? T.boasVindas)(t.userId),
     blocos,
     botoes: [linha(
       botao(ID.TICKET_ASSUMIR, t.staffId ? T.botaoAssumido : T.botaoAssumir, ButtonStyle.Primary)
@@ -125,11 +133,11 @@ const telaConfig = () => mensagemV2(cartao({
   ],
 }), { flags: PRIVADO });
 
-const telaFechar = () => mensagemV2(cartao({
+const telaFechar = t => mensagemV2(cartao({
   cor:    null,
   titulo: `${EMOJIS.cadeado} ${T.fecharTitulo}`,
   intro:  T.fecharSubtitulo,
-  botoes:    [linha(menuOpcoes(ID.TICKET_MOTIVO, T.placeholderFechar, MOTIVOS_FECHAMENTO.filter(m => !m.oculto)))],
+  botoes:    [linha(menuOpcoes(ID.TICKET_MOTIVO, T.placeholderFechar, motivosDeFechar(t.motivo)))],
 }), { flags: PRIVADO });
 
 const telaFechando = () => mensagemV2(cartao({ cor: null, blocos: [`${EMOJIS.cadeado} **${T.fechando}**`] }));

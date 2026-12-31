@@ -3,6 +3,7 @@
 const { OverwriteType } = require('discord.js');
 const telas = require('../telas');
 const { salvarPagamentos, buscarProduto, proximaEntrega } = require('../dados/armazenamento');
+const { ticketDoCanal, atualizarTicket } = require('../dados/tickets');
 const { buscarVenda, salvarVendas } = require('../dados/historico');
 const { montarAttachment } = require('../dados/arquivos');
 const { bot } = require('../nucleo/bot');
@@ -138,6 +139,9 @@ async function entregarProduto(guild, usuario, reg) {
 async function concluirAvulso(reg) {
   reg.status = 'pago';
   salvarPagamentos();
+  // Guardado no ticket: o anúncio da venda sai quando ele é encerrado como vendido
+  const ticket = ticketDoCanal(reg.canalId);
+  if (ticket) atualizarTicket(reg.canalId, { pagos: [...(ticket.pagos ?? []), { id: reg.id, nome: reg.produto.nome }] });
   const canal = await buscarCanal(reg.canalId);
   await canal?.send(telas.avulsoConfirmado(reg))
     .catch(e => console.error(`[Vendas/Pix] Pagamento ${reg.id} aprovado, mas não consegui avisar no canal:`, e.message));
@@ -184,4 +188,4 @@ async function enviarLogEntrega(numero, produto, usuario) {
   } catch (e) { console.error('[Vendas/Log] Erro ao enviar log:', e.message); }
 }
 
-module.exports = { tentarEntrega, concluirAvulso };
+module.exports = { tentarEntrega, concluirAvulso, enviarLogEntrega };

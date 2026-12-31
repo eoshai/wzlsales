@@ -121,7 +121,16 @@ module.exports = {
     { id: 'denuncias', emoji: '🚨', nome: 'Denúncia',             descricao: 'Relate um membro ou uma situação à moderação' },
     { id: 'outros',    emoji: '📌', nome: 'Outros assuntos',      descricao: 'Parcerias, sugestões e o que mais precisar' },
   ],
+  // Motivos do menu de encerrar. `categoria`: só aparece em tickets dessa categoria,
+  // que passa a mostrar apenas os motivos dela. `venda: true`: encerrar com ele
+  // publica a venda no LOG_ENTREGAS_ID.
   MOTIVOS_FECHAMENTO: [
+    { id: 'enc_vendido',      emoji: '💰', nome: 'Sistema vendido', descricao: 'Venda concluída: é anunciada no canal público', categoria: 'encomendas', venda: true },
+    { id: 'enc_recusado',     emoji: '💸', nome: 'Orçamento não aprovado', descricao: 'O cliente não aceitou o valor ou o prazo', categoria: 'encomendas' },
+    { id: 'enc_desistiu',     emoji: '🚪', nome: 'Cliente desistiu', descricao: 'Desistiu da encomenda por outro motivo', categoria: 'encomendas' },
+    { id: 'enc_inviavel',     emoji: '🚫', nome: 'Projeto não aceito', descricao: 'A equipe não pode fazer este sistema', categoria: 'encomendas' },
+    { id: 'enc_sem_resposta', emoji: '💤', nome: 'Cliente não respondeu', descricao: 'Parou de responder durante a negociação', categoria: 'encomendas' },
+    { id: 'enc_outro',        emoji: '📌', nome: 'Outro motivo', descricao: 'Pedido repetido, aberto por engano, etc.', categoria: 'encomendas' },
     { id: 'resolvido',    emoji: '✅', nome: 'Problema resolvido' },
     { id: 'sem_resposta', emoji: '💤', nome: 'Membro não respondeu' },
     { id: 'duplicado',    emoji: '📑', nome: 'Atendimento repetido' },

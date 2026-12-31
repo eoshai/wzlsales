@@ -296,15 +296,32 @@ module.exports = {
     painelCriado:     'Painel de suporte criado!',
     // Canal do atendimento
     nomeCanal: numero => `📩・suporte-${numero}`,
+    // Nome próprio de uma categoria (id em MOTIVOS_TICKET); as outras usam o de cima
+    nomeCanalPorMotivo: { encomendas: (numero, usuario) => `🛠️・sistema-${usuario}` },
     topico:    (usuario, numero, id) => `Suporte #${numero} • ${usuario} • ${id}`,
     criado:    canal => `Seu atendimento foi aberto em ${canal}.`,
     botaoIr:   'Abrir canal',
     // Cartão do atendimento
     titulo:        numero => `Atendimento #${numero}`,
     boasVindas:    userId => `Olá, <@${userId}>! Já chamamos a equipe. Enquanto isso, conte com detalhes o que aconteceu (prints ajudam bastante).`,
-    // Boas-vindas próprias de uma categoria (id em MOTIVOS_TICKET); as outras usam a de cima
-    boasVindasPorMotivo: {
-      encomendas: userId => `Olá, <@${userId}>! Já chamamos a equipe. Enquanto isso, descreva o sistema que você quer: o que ele precisa fazer, referências (vídeos ou prints), prazo e orçamento.`,
+    // Cartão próprio de uma categoria (id em MOTIVOS_TICKET); as outras usam o de cima
+    cartaoPorMotivo: {
+      encomendas: {
+        titulo: numero => `Encomenda de sistema #${numero}`,
+        intro:  userId => `Olá, <@${userId}>! Vamos tirar seu sistema do papel. A equipe já foi chamada e fala com você por aqui.`,
+        blocos: [
+          '### 📝 Conte sobre o seu projeto\n' +
+          '- **O que o sistema faz:** as funções principais e como o jogador usa\n' +
+          '- **Referências:** vídeos, prints ou jogos parecidos\n' +
+          '- **Seu jogo:** o estilo e o que ele já tem pronto\n' +
+          '- **Prazo e orçamento:** para quando precisa e quanto pretende investir',
+          '### 🧭 Como funciona\n' +
+          '1. Você descreve a ideia neste canal\n' +
+          '2. A equipe analisa e combina valor e prazo com você\n' +
+          '3. O pagamento é por Pix, gerado aqui mesmo\n' +
+          '4. O sistema é entregue como combinado',
+        ],
+      },
     },
     boasVindasIa:  userId => `Olá, <@${userId}>! Conte com detalhes o que você precisa.\nVocê começa com nosso atendimento especializado por robô. Se ele não conseguir resolver, a equipe é chamada.`,
     // IA do suporte
@@ -383,6 +400,8 @@ module.exports = {
     postMotivo:      'Categoria',
     semAtendente:    'Ninguém assumiu',
     atendenteRobo:   '🤖 Suporte automatizado', // quando o próprio robô encerra
+    // Nome no anúncio público, quando não há uma descrição única nos /pix pagos do ticket
+    vendaSemNome:    'Sistema sob encomenda',
     // Avisos [tipo, texto, próximo passo]
     jaAberto:        canal => ['alerta', `Você já tem um atendimento aberto: ${canal}`, 'Continue a conversa por lá.'],
     indisponivel:    ['erro',   'Não consegui abrir seu atendimento agora.', 'Tente de novo daqui a pouco ou chame alguém da equipe.'],

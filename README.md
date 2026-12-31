@@ -96,7 +96,7 @@ Toda a configuração fica em três arquivos da pasta `shared/`:
 |---|---|
 | `CATEGORIA_VENDAS_ID` | Categoria onde os carrinhos são criados |
 | `LOG_VENDAS_ID` | Log **privado** da staff (pagamentos, entregas, erros, ações de admin) |
-| `LOG_ENTREGAS_ID` | Anúncio **público** "Venda realizada!" |
+| `LOG_ENTREGAS_ID` | Anúncio **público** "Venda realizada!" (loja e encomendas vendidas) |
 | `AVALIACOES_ID` | Canal das avaliações |
 | `TERMOS_CANAL_ID` / `SUPORTE_CANAL_ID` | Destino dos botões Termos e Suporte (`null` esconde o botão) |
 | `CARGO_CLIENTE_ID` | Cargo dado a quem compra |
@@ -263,7 +263,7 @@ Quem avalia uma compra (qualquer nota) recebe na mesma DM um cupom **pessoal** d
 
 Os tickets abertos ficam em `data/tickets.json`, então os botões continuam funcionando depois de reiniciar. Canal apagado na mão sai da lista sozinho.
 
-- **Sistema sob encomenda**: o canal é criado numa categoria própria (`categoriaId` em `MOTIVOS_TICKET`) e vai direto para a equipe, sem IA. Para cobrar, use `/pix` no ticket: o canal continua aberto depois do pagamento, e a venda entra no relatório e pode ser reembolsada pelo ID do pagamento.
+- **Sistema sob encomenda**: o canal é criado numa categoria própria (`categoriaId` em `MOTIVOS_TICKET`) e vai direto para a equipe, sem IA. O canal se chama `🛠️・sistema-usuario` e o menu de encerrar tem motivos próprios (`categoria` em `MOTIVOS_FECHAMENTO`). Encerrar como **Sistema vendido** publica a venda no `LOG_ENTREGAS_ID`, com a descrição do `/pix` pago (ou "Sistema sob encomenda", se houver nenhuma ou várias). Para cobrar, use `/pix` no ticket: o canal continua aberto depois do pagamento, e a venda entra no relatório e pode ser reembolsada pelo ID do pagamento.
 - **Problema com compra**: o cartão mostra as últimas `COMPRAS_NO_TICKET` compras do membro (nº do pedido, produto, valor, data e status: entregue, entrega falhou, reembolsada ou Pix aguardando).
 - **Inatividade**: sem nenhuma mensagem por `INATIVIDADE_TICKET_H` horas, o atendimento é encerrado (o membro é marcado `AVISO_INATIVIDADE_TICKET_H` hora antes; qualquer mensagem cancela). Categorias com `semInatividade` em `MOTIVOS_TICKET` ("Sistema sob encomenda") nunca fecham sozinhas. O bot confere a última mensagem do canal a cada 10 min, sem ler o chat.
 - **IA no suporte**: veja a seção abaixo.

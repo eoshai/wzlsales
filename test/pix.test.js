@@ -9,6 +9,7 @@ dados.ler = nome => banco[nome];
 dados.gravar = (nome, valor) => { banco[nome] = valor; };
 dados.pagamentos = () => banco.pagamentos;
 dados.salvarPagamentos = () => {};
+dados.proximaEntrega = () => { banco.entregas.count += 1; return banco.entregas.count; };
 const listaProdutos = [];
 dados.produtos = () => listaProdutos;
 const mp = require('../modules/servicos/mercadopago');
@@ -26,8 +27,9 @@ const { bot, definirBot } = require('../modules/nucleo/bot');
 const { COMANDOS } = require('../modules/comandos');
 const { rotearInteracao } = require('../modules/interacoes/rotas');
 const { verificarPagamento, pagamentoAbertoDoCanal } = require('../modules/servicos/pagamentos');
-const { criarTicket, usaIa, comprasRecentes, varrerTicketsInativos } = require('../modules/servicos/tickets');
+const { criarTicket, usaIa, comprasRecentes, varrerTicketsInativos, encerrarTicket } = require('../modules/servicos/tickets');
 const { validarLimites } = require('../modules/ui');
+const { telaFechar } = require('../modules/telas/tickets');
 const { promptSistema } = require('../modules/servicos/iaTickets');
 
 const DONO = [...C.OWNER_IDS][0].toString();
@@ -177,12 +179,15 @@ test('ticket de encomenda abre na categoria própria, sem IA e marcando a equipe
   assert.equal(usaIa('encomendas'), false);
   await criarTicket(c.guild, { id: CLIENTE, username: 'cliente' }, 'encomendas');
   await criarTicket(c.guild, { id: CLIENTE, username: 'cliente' }, 'duvidas');
+  assert.equal(c.criados[0].name, '🛠️・sistema-cliente');
+  assert.equal(c.criados[1].name, '📩・suporte-0002');
+  assert.deepEqual(validarLimites(c.enviadas[0]), []);
   assert.equal(c.criados[0].parent, '1588044260710551654');
   assert.equal(c.criados[1].parent, C.CATEGORIA_TICKETS_ID);
   assert.equal(banco.tickets.abertos.novo.motivo, 'duvidas');
   const tela = c.enviadas[0];
   assert.deepEqual(tela.allowedMentions.roles, C.CARGOS_STAFF_TICKET);
-  assert.ok(json(tela).includes('descreva o sistema'));
+  assert.ok(json(tela).includes('Conte sobre o seu projeto'));
   assert.ok(!json(tela).includes('tk_equipe'));
 });
 
@@ -209,4 +214,37 @@ test('IA lê os produtos do cadastro a cada resposta, com a descrição inteira'
   assert.match(promptSistema({ motivo: 'duvidas' }), /Rádio \| Preço: R\$ 69,90 \[2 em estoque\].* FIM/);
   produto.valor = 80;
   assert.match(promptSistema({ motivo: 'duvidas' }), /Preço: R\$ 80,00/);
+});
+
+test('encerrar encomenda: motivos próprios e anúncio público só quando vendida', async t => {
+  const c = cenario(t);
+  const daEncomenda = json(telaFechar({ motivo: 'encomendas' }));
+  const dosOutros = json(telaFechar({ motivo: 'duvidas' }));
+  assert.ok(daEncomenda.includes('Sistema vendido') && !daEncomenda.includes('Problema resolvido'));
+  assert.ok(dosOutros.includes('Problema resolvido') && !dosOutros.includes('Sistema vendido'));
+
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const publicos = [];
+  const canais = bot().channels.cache;
+  canais.set(C.LOG_ENTREGAS_ID, { send: async p => { publicos.push(p); } });
+  bot().users = { fetch: async () => ({ id: CLIENTE, displayAvatarURL: () => 'https://x.y/a.png', send: async () => {} }) };
+  banco.entregas = { count: 41 };
+  banco.suporte = { fechados: [], ultimoRanking: 0 };
+  const encerrar = async (motivo, descricoes) => {
+    banco.tickets.abertos.ticket1 = { canalId: 'ticket1', numero: '0001', userId: CLIENTE, motivo: 'encomendas', abertoEm: Date.now() };
+    for (const descricao of descricoes) {
+      statusMP = 'pending';
+      await c.usar({ preco: '50', descricao });
+      statusMP = 'approved';
+      await verificarPagamento('555');
+    }
+    await encerrarTicket(canais.get('ticket1'), DONO, motivo);
+  };
+  await encerrar('enc_desistiu', ['Sistema de combate']);
+  assert.equal(publicos.length, 0);
+  await encerrar('enc_vendido', ['Sistema de combate']);
+  assert.equal(publicos.length, 1);
+  assert.ok(json(publicos[0]).includes('**42**') && json(publicos[0]).includes('Sistema de combate'));
+  await encerrar('enc_vendido', ['Entrada', 'Restante']);
+  assert.ok(json(publicos[1]).includes('Sistema sob encomenda') && !json(publicos[1]).includes('Entrada'));
 });

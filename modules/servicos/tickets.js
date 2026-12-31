@@ -10,10 +10,11 @@ const { logEm } = require('../nucleo/logs');
 const {
   ticketDoCanal, ticketsAbertos, proximoNumeroTicket, registrarTicket, atualizarTicket, removerTicket,
 } = require('../dados/tickets');
-const { pagamentos } = require('../dados/armazenamento');
-const { vendas } = require('../dados/historico');
+const { pagamentos, proximaEntrega } = require('../dados/armazenamento');
+const { vendas, buscarVenda } = require('../dados/historico');
 const { registrarFechado } = require('../dados/suporte');
 const { gerarTranscript } = require('./transcript');
+const { enviarLogEntrega } = require('./entrega');
 const { comTrava } = require('./travas');
 const { groqDisponivel } = require('./groq');
 const {
@@ -83,7 +84,7 @@ async function criarTicket(guild, user, motivoId) {
 
   const numero = proximoNumeroTicket();
   const canal  = await guild.channels.create({
-    name:   TX.tickets.nomeCanal(numero),
+    name:   (TX.tickets.nomeCanalPorMotivo[motivoId] ?? TX.tickets.nomeCanal)(numero, user.username).slice(0, 100),
     type:   ChannelType.GuildText,
     parent: categoria.id,
     topic:  TX.tickets.topico(user.username, numero, user.id),
@@ -122,6 +123,14 @@ const adicionarMembro = (canal, userId) =>
   canal.permissionOverwrites.edit(userId, permissoesComoObjeto, { type: OverwriteType.Member });
 const removerMembro = (canal, userId) => canal.permissionOverwrites.delete(userId);
 
+/** Encomenda encerrada como vendida: anuncia no canal público, com o próximo número de venda. */
+async function anunciarEncomenda(t, usuario) {
+  const pagos = (t.pagos ?? []).filter(p => !buscarVenda(p.id)?.reembolso);
+  const nomes = [...new Set(pagos.map(p => p.nome))];
+  // Pagamento em partes ("Entrada", "Restante") não tem um nome só: vai o genérico
+  await enviarLogEntrega(proximaEntrega(), { nome: nomes.length === 1 ? nomes[0] : TX.tickets.vendaSemNome }, usuario);
+}
+
 /**
  * Encerra: tira dos abertos (os botões param de funcionar na hora), manda o
  * transcript ao log, avisa quem abriu por DM e apaga o canal. `resumo`: o
@@ -150,6 +159,7 @@ async function encerrarTicket(canal, porId, motivoFechamento, resumo = null) {
   transcript = null; // o HTML pode sair da memória
 
   const autor = await bot().users.fetch(t.userId).catch(() => null);
+  if (autor && MOTIVOS_FECHAMENTO.find(m => m.id === motivoFechamento)?.venda) await anunciarEncomenda(t, autor);
   await autor?.send(telas.dmEncerrado(t, motivoFechamento)).catch(() => {}); // DM fechada: segue sem avisar
 
   apagarCanalDepois(canal.id, TEMPO_FECHAR_TICKET_SEG);

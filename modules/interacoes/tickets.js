@@ -116,7 +116,7 @@ async function handleFechar(interaction) {
   const t = ticketOuAviso(interaction);
   if (!t) return;
   if (!ehStaff(interaction)) return avisar(interaction, T.semPermissao);
-  await interaction.reply(telas.telaFechar());
+  await interaction.reply(telas.telaFechar(t));
 }
 
 /** Motivo escolhido: encerra de vez. */
