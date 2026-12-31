@@ -5,7 +5,8 @@
   Escreva fatos curtos e diretos. O que não estiver aqui nem na lista de
   produtos a IA não sabe, e nesse caso ela chama a staff.
   Para citar um canal do Discord, use <#ID_DO_CANAL> (vira um link clicável).
-  A lista de produtos (nome, preço, descrição, esgotado) entra sozinha.
+  NÃO cadastre produtos aqui: a IA lê nome, preço, promoção, descrição, entrega e
+  estoque direto do cadastro (/produto adicionar e /produto editar).
   Este arquivo vai junto no zip da Discloud (pasta shared/).
 -->
 
@@ -27,6 +28,10 @@
 ## Pagamento
 - A única forma de pagamento é **Pix** (pelo Mercado Pago). Não aceitamos cartão, boleto, Robux nem outras moedas.
 
+## Sistemas sob encomenda
+- Fazemos sistemas sob encomenda. Preço, prazo e viabilidade são combinados só com a equipe: chame a equipe quando o membro quiser encomendar um sistema.
+- Quem ainda não abriu ticket pode escolher a categoria **Sistema sob encomenda** no painel de suporte.
+
 ## Entrega
 - A entrega é automática e chega na **DM** (mensagem direta) logo depois do pagamento, com comprovante.
 - Se a DM estiver fechada, o pagamento fica garantido: abra a DM (Configurações de privacidade do servidor → permitir mensagens diretas) e clique em tentar de novo no carrinho.
@@ -46,4 +51,4 @@
 
 ## Encerrar o ticket
 - O botão **Encerrar** é só da equipe. Quando o membro diz que não precisa de mais nada, o próprio suporte automatizado encerra o ticket.
-- Ticket sem mensagens por 24 horas fecha sozinho.
+- Ticket sem mensagens por 24 horas fecha sozinho, menos os de **Sistema sob encomenda**.

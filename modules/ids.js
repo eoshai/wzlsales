@@ -14,6 +14,7 @@ const ID = {
   PAGAR:          'pagar_pix_',          // + produtoId
   VERIFICAR:      'verificar_',          // + paymentId (formato antigo: produtoId_paymentId)
   COPIAR:         'copiar_pix_',         // + paymentId
+  CANCELAR_PIX:   'cancelar_pix_',       // + paymentId (cobrança do /pix; não fecha o canal)
   REENTREGAR:     'reentregar_',         // + paymentId
   AVALIACAO:      'dmav_',               // <acao>_<estrelas>_<produtoId>_<guildId>_<numeroDaVenda>
   MODAL_PRODUTO:  'modal_produto_',      // + produtoId (arquivo/cargo do /produto adicionar)

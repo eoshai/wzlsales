@@ -9,7 +9,7 @@ const { logStaff } = require('../nucleo/logs');
 const { produtoDoPasso, telaMenuPara } = require('../carrinho/estado');
 const { marcarAtividade } = require('../carrinho/inatividade');
 const { abrirCanalVenda, handleSelecionarProduto, handleModalCodigo, handleModalCupom } = require('./compra');
-const { handlePagar, handleVerificar, handleCopiar, handleReentregar, handleCancelar } = require('./pagamento');
+const { handlePagar, handleVerificar, handleCopiar, handleReentregar, handleCancelar, handleCancelarPix } = require('./pagamento');
 const { handleAvaliacao } = require('./avaliacao');
 const { handleModalProduto } = require('./cadastroProduto');
 const tickets = require('./tickets');
@@ -43,6 +43,7 @@ const ROTAS = [
   [i => i.isButton() && i.customId.startsWith(ID.PAGAR),         soCarrinhoNovo(i => handlePagar(i, idNumerico(i, ID.PAGAR)))],
   [i => i.isButton() && i.customId.startsWith(ID.VERIFICAR),     handleVerificar],
   [i => i.isButton() && i.customId.startsWith(ID.COPIAR),        handleCopiar],
+  [i => i.isButton() && i.customId.startsWith(ID.CANCELAR_PIX),  handleCancelarPix],
   [i => i.isButton() && i.customId.startsWith(ID.REENTREGAR),    handleReentregar],
   [i => i.isButton() && i.customId.startsWith(ID.AVALIACAO),     handleAvaliacao],
   [i => i.isModalSubmit() && i.customId.startsWith(ID.AVALIACAO), handleAvaliacao],

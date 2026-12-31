@@ -55,13 +55,10 @@ function tentarEntrega(reg) {
 
 const DM_FECHADA = 'Não consegui te mandar mensagem privada. Ative **Mensagens diretas** nas configurações de privacidade do servidor e clique em **Tentar novamente**.';
 
-/** Entrega o produto. Retorna null se deu certo, ou o motivo da falha. */
-async function entregarProduto(guild, usuario, reg) {
-  const membro = await buscarMembro(guild, usuario.id);
-  if (!membro) return 'O cliente não está mais no servidor.';
-
+/** Cargo de Cliente (primeira compra) e níveis pelo total gasto. Vale para a loja e para o /pix. */
+async function darCargosCliente(membro, reg) {
   // A DM só fala do cargo de Cliente se ele foi mesmo dado
-  const cargoCliente = await buscarCargo(guild, CARGO_CLIENTE_ID);
+  const cargoCliente = await buscarCargo(membro.guild, CARGO_CLIENTE_ID);
   let ganhouCliente = false;
   if (cargoCliente && !membro.roles.cache.has(cargoCliente.id)) {
     ganhouCliente = await membro.roles.add(cargoCliente).then(() => true)
@@ -74,6 +71,15 @@ async function entregarProduto(guild, usuario, reg) {
     nivel = ganhos.at(-1)?.nome ?? null;
     reg.niveisConferidos = true;
   }
+  return { ganhouCliente, nivel };
+}
+
+/** Entrega o produto. Retorna null se deu certo, ou o motivo da falha. */
+async function entregarProduto(guild, usuario, reg) {
+  const membro = await buscarMembro(guild, usuario.id);
+  if (!membro) return 'O cliente não está mais no servidor.';
+
+  const { ganhouCliente, nivel } = await darCargosCliente(membro, reg);
 
   const produto = buscarProduto(reg.produto.id);
   if (!produto) return 'O produto foi removido da loja depois da compra.';
@@ -125,6 +131,25 @@ async function entregarProduto(guild, usuario, reg) {
   });
 }
 
+/**
+ * Cobrança do /pix paga: não há produto para entregar. Avisa no canal (que
+ * continua aberto) e dá os cargos de cliente, como numa compra da loja.
+ */
+async function concluirAvulso(reg) {
+  reg.status = 'pago';
+  salvarPagamentos();
+  const canal = await buscarCanal(reg.canalId);
+  await canal?.send(telas.avulsoConfirmado(reg))
+    .catch(e => console.error(`[Vendas/Pix] Pagamento ${reg.id} aprovado, mas não consegui avisar no canal:`, e.message));
+
+  const guild  = bot().guilds.cache.get(reg.guildId);
+  const membro = guild && await buscarMembro(guild, reg.userId);
+  if (membro) {
+    await darCargosCliente(membro, reg);
+    salvarPagamentos();
+  }
+}
+
 async function concluirEntrega(guild, usuario, reg) {
   await enviarLogEntrega(reg.numeroEntrega, reg.produto, usuario);
 
@@ -159,4 +184,4 @@ async function enviarLogEntrega(numero, produto, usuario) {
   } catch (e) { console.error('[Vendas/Log] Erro ao enviar log:', e.message); }
 }
 
-module.exports = { tentarEntrega };
+module.exports = { tentarEntrega, concluirAvulso };

@@ -106,6 +106,18 @@ module.exports = {
                   '-# Depois disso o carrinho fecha e você precisa abrir outro.',
   },
 
+  // ─── Cobrança do /pix (sem produto da loja nem entrega automática) ────────
+  pixAvulso: {
+    campoCliente:       'Cliente',
+    campoDescricao:     'Descrição',
+    lembrete:           (userId, seg) => `<@${userId}>, o Pix acima expira <t:${seg}:R>.\n-# Depois disso, peça à equipe para gerar outro.`,
+    identificado:       'Obrigado! Este Pix já foi pago.',
+    confirmado:         (userId, produto, valor) => `<@${userId}>, recebemos seu pagamento de **${valor}** por **${produto}**. Obrigado!\nA equipe já foi avisada e continua com você por aqui.`,
+    expirado:           'O Pix expirou sem pagamento. Se ainda quiser pagar, peça à equipe para gerar outro.',
+    recusado:           'O pagamento foi recusado ou cancelado. Peça à equipe para gerar outro Pix.',
+    cancelado:          `${ICONE.erro} Cobrança cancelada. Este Pix não deve mais ser pago.`,
+  },
+
   // ─── Estados da compra (mesma mensagem do carrinho) ──────────────────────
   status: {
     gerandoTitulo:      'Gerando Pix…',
@@ -223,10 +235,17 @@ module.exports = {
     verificando:       ['info',    'Já estou verificando este pagamento.', 'Aguarde um instante.'],
     pendente:          seg => ['info', 'Ainda não identificamos o pagamento.', `Depois de pagar, a confirmação chega sozinha em até ${seg} segundos.`],
     aprovado:          ['sucesso', 'Pagamento aprovado!', 'Seu produto está sendo entregue.'],
+    pago:              ['sucesso', 'Pagamento aprovado!', 'A equipe já foi avisada.'],
     entregue:          ['sucesso', 'Pagamento aprovado e produto entregue!', 'Confira sua DM.'],
     falhou:            ['alerta',  'Pagamento aprovado, mas a entrega falhou.', 'Veja o aviso neste canal: seu pagamento está garantido.'],
     recusado:          ['erro',    'O pagamento foi recusado ou cancelado.', 'Abra um novo carrinho para tentar de novo.'],
     expirado:          ['erro',    'Este Pix expirou.', 'Abra um novo carrinho para gerar outro.'],
+    recusadoAvulso:    ['erro',    'O pagamento foi recusado ou cancelado.', 'Peça à equipe para gerar outro Pix.'],
+    expiradoAvulso:    ['erro',    'Este Pix expirou.', 'Peça à equipe para gerar outro.'],
+    canceladoAvulso:   ['info',    'Esta cobrança foi cancelada.', null],
+    soClienteOuDono:   ['alerta',  'Só o cliente desta cobrança ou o dono pode cancelar.', null],
+    pixNaoPendente:    ['info',    'Esta cobrança não está mais aguardando pagamento.', null],
+    pagoAntesDeCancelarAvulso: ['sucesso', 'O pagamento já tinha sido aprovado, então a cobrança não foi cancelada.', null],
     cancelado:         ['info',    'Esta compra foi cancelada.', null],
     statusDesconhecido: status => ['info', `Status do pagamento: ${status}.`, null],
     semCodigoPix:      ['alerta',  'Não encontrei o código deste Pix.', 'Use o código mostrado no carrinho.'],
@@ -283,6 +302,10 @@ module.exports = {
     // Cartão do atendimento
     titulo:        numero => `Atendimento #${numero}`,
     boasVindas:    userId => `Olá, <@${userId}>! Já chamamos a equipe. Enquanto isso, conte com detalhes o que aconteceu (prints ajudam bastante).`,
+    // Boas-vindas próprias de uma categoria (id em MOTIVOS_TICKET); as outras usam a de cima
+    boasVindasPorMotivo: {
+      encomendas: userId => `Olá, <@${userId}>! Já chamamos a equipe. Enquanto isso, descreva o sistema que você quer: o que ele precisa fazer, referências (vídeos ou prints), prazo e orçamento.`,
+    },
     boasVindasIa:  userId => `Olá, <@${userId}>! Conte com detalhes o que você precisa.\nVocê começa com nosso atendimento especializado por robô. Se ele não conseguir resolver, a equipe é chamada.`,
     // IA do suporte
     triagem:          'Triagem',
@@ -313,6 +336,7 @@ module.exports = {
     compraGratis:    'grátis',
     statusCompra: {
       pix:         '⏳ Pix aguardando pagamento',
+      pago:        '✅ Pago',
       entregando:  '📦 Pago, entregando',
       falhou:      '⚠️ Pago, entrega falhou',
       entregue:    '✅ Entregue',

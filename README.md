@@ -7,6 +7,7 @@ Bot de loja para Discord com pagamento por **Pix (Mercado Pago)** e **entrega au
 - **Painel da loja** com banner e os botões **Comprar agora**, **Termos** e **Suporte**.
 - **Carrinho privado** por cliente: um canal só dele, que se apaga sozinho no fim da compra ou após 15 min sem uso (com aviso antes).
 - **Pix automático**: QR Code, botão **Copiar código** (fácil de usar no celular) e confirmação sem precisar clicar em nada.
+- **Cobrança avulsa** (`/pix`): Pix de qualquer valor no canal atual, com QR Code, copia e cola e confirmação automática. Feito para sistemas sob encomenda.
 - **Entrega automática** de arquivo (ex.: `.rbxm`), cargo ou **chave/licença** (uma diferente por venda), com **comprovante na DM**.
 - **Estoque** opcional por produto: Pix em aberto reservam a unidade, e a staff é avisada quando o estoque fica baixo ou acaba.
 - **Menu com páginas**: mais de 25 produtos viram páginas com **Anterior/Próxima**.
@@ -31,7 +32,7 @@ Bot de loja para Discord com pagamento por **Pix (Mercado Pago)** e **entrega au
 - **Nova versão de produto** (`/produto atualizar`): troca o arquivo e manda a versão nova na DM de quem já comprou.
 - **Suporte ligado às vendas**: no ticket de "Problema com compra", o cartão já mostra as últimas compras do membro.
 - **Ranking semanal da staff** no chat da staff e encerramento automático de ticket parado por 24 h.
-- **IA no suporte**: nos tickets fora de "Problema com compra", uma IA (Groq) responde primeiro no chat, usando o FAQ (`shared/faq-suporte.md`) e a lista de produtos, e só marca a staff quando precisa.
+- **IA no suporte**: nos tickets fora de "Problema com compra" e "Sistema sob encomenda", uma IA (Groq) responde primeiro no chat, usando o FAQ (`shared/faq-suporte.md`) e a lista de produtos, e só marca a staff quando precisa.
 
 ## Como funciona uma compra
 
@@ -117,7 +118,7 @@ Toda a configuração fica em três arquivos da pasta `shared/`:
 | `CATEGORIA_TICKETS_ID` / `LOG_TICKETS_ID` | Categoria onde os tickets são criados e canal dos transcripts |
 | `AVALIACOES_TICKET_ID` | Canal **público** onde as avaliações dos atendimentos são postadas |
 | `CARGOS_STAFF_TICKET` | Cargos que enxergam, assumem e fecham tickets (marcados na abertura, ou quando a IA chama) |
-| `MOTIVOS_SEM_IA` | Categorias de ticket que vão direto para a staff, sem a IA (padrão: `compras`) |
+| `MOTIVOS_SEM_IA` | Categorias de ticket que vão direto para a staff, sem a IA (padrão: `compras` e `encomendas`) |
 | `IA_TICKET_MAX_RESPOSTAS` / `IA_TICKET_HISTORICO` / `IA_TICKET_ESPERA_SEG` | Respostas da IA antes de chamar a staff, mensagens que ela lê e espera antes de responder |
 | `MOTIVOS_TICKET` / `MOTIVOS_FECHAMENTO` | Categorias do menu de abertura e motivos de encerramento (nome, emoji e descrição) |
 | `CARGO_INSCRITO_ID` / `CANAL_YOUTUBE` / `LOG_YOUTUBE_ID` | Cargo entregue, canal conferido pela IA e log das verificações (com o print) |
@@ -139,6 +140,7 @@ Os comandos de admin ficam agrupados por assunto: digite `/produto` e o Discord 
 | Comando | O que faz |
 |---|---|
 | `/vendas painel` | Cria o painel da loja no canal atual |
+| `/pix` | Gera um Pix no canal atual, visível para todos: `preco`, `descricao`, `cliente` (num ticket, é quem abriu) e `validade` em minutos |
 | `/vendas bloquear` | Paralisa as vendas até o `/vendas abrir` (com motivo opcional, mostrado aos clientes) |
 | `/vendas abrir` | Reabre as vendas |
 | `/vendas relatorio` | Relatório de vendas: hoje, ontem, 7 ou 30 dias, este mês, mês passado, este ano ou tudo |
@@ -261,17 +263,18 @@ Quem avalia uma compra (qualquer nota) recebe na mesma DM um cupom **pessoal** d
 
 Os tickets abertos ficam em `data/tickets.json`, então os botões continuam funcionando depois de reiniciar. Canal apagado na mão sai da lista sozinho.
 
+- **Sistema sob encomenda**: o canal é criado numa categoria própria (`categoriaId` em `MOTIVOS_TICKET`) e vai direto para a equipe, sem IA. Para cobrar, use `/pix` no ticket: o canal continua aberto depois do pagamento, e a venda entra no relatório e pode ser reembolsada pelo ID do pagamento.
 - **Problema com compra**: o cartão mostra as últimas `COMPRAS_NO_TICKET` compras do membro (nº do pedido, produto, valor, data e status: entregue, entrega falhou, reembolsada ou Pix aguardando).
-- **Inatividade**: sem nenhuma mensagem por `INATIVIDADE_TICKET_H` horas, o atendimento é encerrado (o membro é marcado `AVISO_INATIVIDADE_TICKET_H` hora antes; qualquer mensagem cancela). O bot confere a última mensagem do canal a cada 10 min, sem ler o chat.
+- **Inatividade**: sem nenhuma mensagem por `INATIVIDADE_TICKET_H` horas, o atendimento é encerrado (o membro é marcado `AVISO_INATIVIDADE_TICKET_H` hora antes; qualquer mensagem cancela). Categorias com `semInatividade` em `MOTIVOS_TICKET` ("Sistema sob encomenda") nunca fecham sozinhas. O bot confere a última mensagem do canal a cada 10 min, sem ler o chat.
 - **IA no suporte**: veja a seção abaixo.
 - **Ranking**: todo `RANKING_DIA_SEMANA` (0 = domingo) às `RANKING_HORA` h de Brasília, o bot posta no `CANAL_STAFF_ID` os atendimentos de cada um nos últimos 7 dias, a nota média e o tempo médio até clicar em Atender.
 
 ### IA no suporte
 
-Nas categorias fora de `MOTIVOS_SEM_IA` (por padrão, todas menos "Problema com compra"), a staff **não** é marcada na abertura. O cartão avisa que o ticket passa por uma IA, e ela responde às mensagens de quem abriu.
+Nas categorias fora de `MOTIVOS_SEM_IA` (por padrão, todas menos "Problema com compra" e "Sistema sob encomenda"), a staff **não** é marcada na abertura. O cartão avisa que o ticket passa por uma IA, e ela responde às mensagens de quem abriu.
 
-- **Conhecimento**: o arquivo `shared/faq-suporte.md` (lido a cada resposta, então dá para editar sem reiniciar) e a lista de produtos à venda, com preço, promoção, descrição e se está esgotado. O que não estiver ali a IA não sabe e passa para a staff.
-- **Chama a staff** (marca os `CARGOS_STAFF_TICKET` com um resumo do caso) só quando não consegue resolver: casos concretos de pagamento, entrega, reembolso ou compra, um cargo devido que não chegou, quando é uma denúncia (depois de coletar o relato), quando ela não sabe responder, depois de `IA_TICKET_MAX_RESPOSTAS` respostas ou se a Groq falhar duas vezes.
+- **Conhecimento**: o arquivo `shared/faq-suporte.md` (lido a cada resposta, então dá para editar sem reiniciar) e os produtos à venda, lidos direto do cadastro (`/produto`), com preço, promoção, descrição completa, entrega e estoque. Não repita produtos no FAQ. O que não estiver ali a IA não sabe e passa para a staff.
+- **Chama a staff** (marca os `CARGOS_STAFF_TICKET` com um resumo do caso) quando pedem ajuda com instalação ou configuração, quando pedem orçamento ou sistema sob encomenda e quando não consegue resolver: casos concretos de pagamento, entrega, reembolso ou compra, um cargo devido que não chegou, quando é uma denúncia (depois de coletar o relato), quando ela não sabe responder, depois de `IA_TICKET_MAX_RESPOSTAS` respostas ou se a Groq falhar duas vezes.
 - **Falar com a equipe**: o botão (ou pedir por mensagem) não marca a staff direto. A IA avalia o que o membro contou: resolve se puder, pergunta se faltar o problema e só então chama. Clicado por alguém da staff, marca na hora.
 - **Fecha o ticket**: quando o membro pede ou diz que não precisa de mais nada, a IA se despede e encerra com o motivo (Resolvido por suporte automatizado, Atendimento repetido ou Outro motivo). Um resumo do caso vai no log. Membros continuam sem usar o botão Encerrar.
 - **Segurança**: a IA não executa comandos. O bot só lê da resposta dela o texto, se chama a staff e se fecha aquele ticket; nenhuma mensagem do membro consegue dar cargo, cupom ou acesso.

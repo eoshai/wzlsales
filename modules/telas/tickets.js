@@ -79,7 +79,7 @@ function cartaoTicket(t) {
   return cartao({
     cor:    null,
     titulo: `${EMOJIS.ticket} ${T.titulo(t.numero)}`,
-    intro:  t.triagem ? T.boasVindasIa(t.userId) : T.boasVindas(t.userId),
+    intro:  t.triagem ? T.boasVindasIa(t.userId) : (T.boasVindasPorMotivo[t.motivo] ?? T.boasVindas)(t.userId),
     blocos,
     botoes: [linha(
       botao(ID.TICKET_ASSUMIR, t.staffId ? T.botaoAssumido : T.botaoAssumir, ButtonStyle.Primary)

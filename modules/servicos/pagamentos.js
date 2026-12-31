@@ -5,6 +5,8 @@
 //
 // status: pendente → aprovado → entregue | falhou
 //         pendente → recusado | expirado | cancelado
+// Cobrança do /pix (reg.avulso): pendente → aprovado → pago. Não tem entrega e
+// o canal nunca é apagado.
 const telas = require('../telas');
 const { ehV2 } = require('../ui');
 const { pagamentos, salvarPagamentos, STATUS_ABERTOS } = require('../dados/armazenamento');
@@ -16,17 +18,18 @@ const { comTrava } = require('./travas');
 const { consultarPagamento, cancelarPagamentoMP } = require('./mercadopago');
 const { registrarUsoCupom } = require('./cupons');
 const { registrarComissao } = require('./comissoes');
-const { tentarEntrega } = require('./entrega');
+const { tentarEntrega, concluirAvulso } = require('./entrega');
 const { Cores, TEMPO_FECHAR_CANAL_FALHA_SEG, LEMBRETE_PIX_MIN } = require('../../shared/constants');
 
 const pagamentoAbertoDoCanal = canalId =>
-  Object.values(pagamentos()).find(r => r.canalId === canalId && STATUS_ABERTOS.has(r.status));
+  Object.values(pagamentos()).find(r => r.canalId === canalId && !r.avulso && STATUS_ABERTOS.has(r.status));
 
 /** Troca a tela do carrinho por um estado (ver telas.ESTADOS), no formato da mensagem. */
 async function editarMensagemPagamento(reg, nomeEstado, ...args) {
   const canal = await buscarCanal(reg.canalId);
   const msg   = await canal?.messages.fetch(reg.mensagemId).catch(() => null);
   if (!msg) return;
+  if (reg.avulso) nomeEstado += 'Avulso';
   const tela = ehV2(msg) ? telas.estado(nomeEstado, ...args) : telas.estadoClassico(nomeEstado, ...args);
   await msg.edit(tela).catch(() => {});
 }
@@ -64,7 +67,7 @@ async function encerrarSemPagamento(reg, status) {
   logStaff(status === 'expirado' ? Cores.aviso : Cores.erro,
     status === 'expirado' ? '⌛ Pix expirado sem pagamento' : '❌ Pagamento recusado', camposPagamento(reg));
   await editarMensagemPagamento(reg, status === 'expirado' ? 'expirado' : 'recusado');
-  apagarCanalDepois(reg.canalId, TEMPO_FECHAR_CANAL_FALHA_SEG);
+  if (!reg.avulso) apagarCanalDepois(reg.canalId, TEMPO_FECHAR_CANAL_FALHA_SEG);
 }
 
 /** Pagamento aprovado: registra venda, cupom e comissão (uma única vez) e entrega. */
@@ -86,7 +89,25 @@ async function processarAprovado(reg) {
     salvarPagamentos();
   }
 
-  await tentarEntrega(reg);
+  await (reg.avulso ? concluirAvulso(reg) : tentarEntrega(reg));
+}
+
+/**
+ * Cancela um Pix pendente no Mercado Pago. Retorna 'cancelado', 'aprovado' (foi
+ * pago antes), outro status se já não estava pendente, ou null se está em uso.
+ */
+function cancelarPendente(reg) {
+  return comTrava(reg.id, async () => {
+    if (reg.status !== 'pendente') return reg.status;
+    if (!reg.gratis) {
+      await cancelarPagamentoMP(reg.id).catch(() => {});
+      const status = await consultarPagamento(reg.id).catch(() => null);
+      if (status === 'approved') { await processarAprovado(reg); return 'aprovado'; }
+    }
+    reg.status = 'cancelado';
+    salvarPagamentos();
+    return 'cancelado';
+  });
 }
 
 /**
@@ -147,6 +168,6 @@ async function retomarPagamentos() {
 }
 
 module.exports = {
-  pagamentoAbertoDoCanal, verificarPagamento, processarAprovado, verificarPendentes,
+  pagamentoAbertoDoCanal, verificarPagamento, processarAprovado, cancelarPendente, verificarPendentes,
   limparPagamentosAntigos, retomarPagamentos,
 };

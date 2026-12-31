@@ -54,6 +54,8 @@ module.exports = {
   POLL_INTERVAL_SEG: 5,
   // Quantos minutos antes de o Pix expirar o cliente é lembrado no carrinho (0 = desliga)
   LEMBRETE_PIX_MIN: 2,
+  // Validade padrão da cobrança do /pix, em minutos (dá para mudar em cada uso)
+  PIX_COMANDO_VALIDADE_MIN: 60,
   VALOR_MINIMO_CUPOM: 1.00,
   // Desconto padrão de um código de comissão novo (dá para mudar por código no /codigo criar)
   DESCONTO_CODIGO_COMISSAO: 5,
@@ -110,9 +112,12 @@ module.exports = {
   // Chat da staff: ranking semanal do suporte e revisão manual do YouTube
   CANAL_STAFF_ID: '1579579848559566858',
   // Categorias do menu do painel. O `id` fica salvo no ticket: não mude o de uma categoria existente.
+  // `categoriaId` (opcional): categoria do Discord onde o canal é criado, no lugar da CATEGORIA_TICKETS_ID.
+  // `semInatividade: true` (opcional): o ticket nunca fecha sozinho por ficar parado.
   MOTIVOS_TICKET: [
     { id: 'duvidas',   emoji: '💬', nome: 'Dúvidas gerais',       descricao: 'Perguntas sobre a loja, os produtos ou o servidor' },
     { id: 'compras',   emoji: '🛒', nome: 'Problema com compra',  descricao: 'Pagamento, entrega ou acesso a um produto' },
+    { id: 'encomendas', emoji: '🛠️', nome: 'Sistema sob encomenda', descricao: 'Peça um sistema feito só para você, direto com a equipe', categoriaId: '1588044260710551654', semInatividade: true },
     { id: 'denuncias', emoji: '🚨', nome: 'Denúncia',             descricao: 'Relate um membro ou uma situação à moderação' },
     { id: 'outros',    emoji: '📌', nome: 'Outros assuntos',      descricao: 'Parcerias, sugestões e o que mais precisar' },
   ],
@@ -144,7 +149,7 @@ module.exports = {
   // Nos tickets de categorias fora desta lista, uma IA responde primeiro no
   // chat e só marca a staff quando precisar. Nestas, a staff é marcada na hora.
   // A IA lê as informações da loja em shared/faq-suporte.md e a lista de produtos.
-  MOTIVOS_SEM_IA: ['compras'],
+  MOTIVOS_SEM_IA: ['compras', 'encomendas'],
   // Depois de tantas respostas da IA no mesmo ticket, ela chama a staff
   IA_TICKET_MAX_RESPOSTAS: 12,
   // Quantas mensagens recentes do canal a IA lê para responder

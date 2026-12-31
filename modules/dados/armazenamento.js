@@ -76,6 +76,7 @@ const proximoIdProduto = () => produtos().reduce((max, p) => Math.max(max, p.id)
  * Status de um pagamento (data/pagamentos.json):
  *   pendente → aprovado → entregue | falhou
  *   pendente → recusado | expirado | cancelado
+ *   pendente → aprovado → pago (cobrança do /pix, sem entrega)
  * "Abertos" ainda podem virar entrega (e reservam estoque e cupom).
  */
 const STATUS_ABERTOS = new Set(['pendente', 'aprovado', 'falhou']);

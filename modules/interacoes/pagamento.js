@@ -1,5 +1,6 @@
 // modules/interacoes/pagamento.js
-// Botões do pagamento: Pagar, Verificar agora, Copiar código, Tentar novamente e Cancelar.
+// Botões do pagamento: Pagar, Verificar agora, Copiar código, Tentar novamente e
+// Cancelar (do carrinho e da cobrança do /pix).
 const telas = require('../telas');
 const TX = require('../../shared/textos');
 const { ID } = require('../ids');
@@ -7,12 +8,11 @@ const { EFEMERO, reais, ehV2 } = require('../ui');
 const { pagamentos, salvarPagamentos } = require('../dados/armazenamento');
 const { avisar, editarAviso, responder, ehDono, apagarCanalDepois } = require('../nucleo/discord');
 const { logStaff, camposPagamento } = require('../nucleo/logs');
-const { comTrava } = require('../servicos/travas');
-const { criarCobrancaPix, consultarPagamento, cancelarPagamentoMP } = require('../servicos/mercadopago');
+const { criarCobrancaPix } = require('../servicos/mercadopago');
 const { estoqueLivre, motivoNaoEntregavel } = require('../servicos/estoque');
 const { validarCupom } = require('../servicos/cupons');
 const { impedimentoDeCompra } = require('../servicos/bloqueios');
-const { pagamentoAbertoDoCanal, verificarPagamento, processarAprovado } = require('../servicos/pagamentos');
+const { pagamentoAbertoDoCanal, verificarPagamento, processarAprovado, cancelarPendente } = require('../servicos/pagamentos');
 const { tentarEntrega } = require('../servicos/entrega');
 const { estadoDe, produtoDoPasso, calcularPreco, telaProdutoPara } = require('../carrinho/estado');
 const { Cores, PIX_EXPIRACAO_SEG, TEMPO_FECHAR_CANAL_SEG } = require('../../shared/constants');
@@ -104,7 +104,7 @@ async function handleVerificar(interaction) {
   if (!reg) return editarAviso(interaction, TX.avisos.pagamentoNaoEncontrado);
 
   const status = await verificarPagamento(id);
-  await interaction.editReply(telas.avisoVerificar(status, { edicao: true }));
+  await interaction.editReply(telas.avisoVerificar(status, { edicao: true, avulso: Boolean(reg.avulso) }));
 }
 
 /** Manda só o código Pix, em privado, para copiar fácil no celular. */
@@ -141,17 +141,7 @@ async function handleCancelar(interaction) {
   await interaction.deferUpdate();
 
   if (reg) {
-    const resultado = await comTrava(reg.id, async () => {
-      if (reg.status !== 'pendente') return reg.status;
-      if (!reg.gratis) {
-        await cancelarPagamentoMP(reg.id).catch(() => {});
-        const status = await consultarPagamento(reg.id).catch(() => null);
-        if (status === 'approved') { await processarAprovado(reg); return 'aprovado'; }
-      }
-      reg.status = 'cancelado';
-      salvarPagamentos();
-      return 'cancelado';
-    });
+    const resultado = await cancelarPendente(reg);
 
     if (resultado === null) return avisar(interaction, TX.avisos.cancelarOcupado);
     if (resultado !== 'cancelado') return avisar(interaction, TX.avisos.pagoAntesDeCancelar);
@@ -164,4 +154,20 @@ async function handleCancelar(interaction) {
   apagarCanalDepois(interaction.channelId, TEMPO_FECHAR_CANAL_SEG);
 }
 
-module.exports = { handlePagar, handleVerificar, handleCopiar, handleReentregar, handleCancelar };
+/** Cancelar da cobrança do /pix: só o cliente ou o dono, e o canal continua aberto. */
+async function handleCancelarPix(interaction) {
+  const reg = pagamentos()[interaction.customId.slice(ID.CANCELAR_PIX.length)];
+  if (!reg) return avisar(interaction, TX.avisos.pagamentoNaoEncontrado);
+  if (interaction.user.id !== reg.userId && !ehDono(interaction.user.id)) return avisar(interaction, TX.avisos.soClienteOuDono);
+  if (reg.status !== 'pendente') return avisar(interaction, TX.avisos.pixNaoPendente);
+
+  await interaction.deferUpdate();
+  const resultado = await cancelarPendente(reg);
+  if (resultado === null) return avisar(interaction, TX.avisos.cancelarOcupado);
+  if (resultado === 'aprovado') return avisar(interaction, TX.avisos.pagoAntesDeCancelarAvulso);
+  if (resultado !== 'cancelado') return avisar(interaction, TX.avisos.pixNaoPendente);
+  logStaff(Cores.aviso, '🚫 Cobrança do /pix cancelada', { ...camposPagamento(reg), 'Cancelada por': `<@${interaction.user.id}>` });
+  await interaction.editReply(telas.estado('canceladoAvulso'));
+}
+
+module.exports = { handlePagar, handleVerificar, handleCopiar, handleReentregar, handleCancelar, handleCancelarPix };

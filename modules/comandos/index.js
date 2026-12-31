@@ -7,13 +7,14 @@ const { estoque, chaves } = require('./estoque');
 const { cupom } = require('./cupons');
 const { codigo, comissao, minhascomissoes } = require('./comissoes');
 const { vendas, darp } = require('./vendas');
+const { pix } = require('./pix');
 const { cliente } = require('./clientes');
 const { ram, antilink } = require('./sistema');
 const { ticket, youtube, honeypot } = require('./atendimento');
 const { previaanonovo } = require('./anoNovo');
 
 const COMANDOS = [
-  vendas, produto, estoque, chaves, cupom, codigo, comissao, cliente, ticket, youtube, honeypot,
+  vendas, pix, produto, estoque, chaves, cupom, codigo, comissao, cliente, ticket, youtube, honeypot,
   minhascomissoes, darp, ram, antilink, previaanonovo,
 ];
 

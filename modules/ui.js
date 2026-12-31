@@ -65,7 +65,7 @@ const botao = (id, label, estilo = ButtonStyle.Secondary) =>
 
 const linha = (...componentes) => new ActionRowBuilder().addComponents(...componentes);
 
-const botaoCancelar = () => botao(ID.CANCELAR, 'Cancelar', ButtonStyle.Danger).setEmoji(EMOJIS.cancelar);
+const botaoCancelar = (id = ID.CANCELAR) => botao(id, 'Cancelar', ButtonStyle.Danger).setEmoji(EMOJIS.cancelar);
 
 /** Botão que abre um link (cinza, com seta). */
 function botaoLink(url, label, emoji) {

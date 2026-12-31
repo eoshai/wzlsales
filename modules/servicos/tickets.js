@@ -49,7 +49,7 @@ const duracao = ms => {
  * Últimas compras do membro, para o cartão de um ticket de "Problema com
  * compra": Pix aguardando pagamento e vendas aprovadas, das mais novas para
  * as mais antigas. Fica salvo no ticket (é uma foto do momento da abertura).
- * status: pix | entregando | falhou | entregue | reembolsada
+ * status: pix | pago | entregando | falhou | entregue | reembolsada
  */
 function comprasRecentes(userId) {
   const uid = String(userId);
@@ -58,6 +58,7 @@ function comprasRecentes(userId) {
     numero: v.numero, produto: v.produtoNome, valor: v.gratis ? 0 : v.valorFinal, data: v.data,
     status: v.reembolso ? 'reembolsada'
       : regs[v.id]?.status === 'falhou' ? 'falhou'
+      : v.tipo === 'avulso' ? 'pago' // cobrança do /pix: não tem entrega automática
       : regs[v.id]?.status === 'aprovado' ? 'entregando'
       : 'entregue',
   }));
@@ -74,9 +75,10 @@ const usaIa = motivoId => groqDisponivel() && !MOTIVOS_SEM_IA.includes(motivoId)
 
 /** Cria o canal, manda o cartão e registra. Lança erro se não conseguir. */
 async function criarTicket(guild, user, motivoId) {
-  const categoria = await buscarCanal(CATEGORIA_TICKETS_ID);
+  const categoriaId = MOTIVOS_TICKET.find(m => m.id === motivoId)?.categoriaId ?? CATEGORIA_TICKETS_ID;
+  const categoria = await buscarCanal(categoriaId);
   if (!categoria || categoria.type !== ChannelType.GuildCategory) {
-    throw new Error(`Categoria de tickets não encontrada: confira CATEGORIA_TICKETS_ID (${CATEGORIA_TICKETS_ID}) no constants.js.`);
+    throw new Error(`Categoria de tickets não encontrada: confira o ID ${categoriaId} no constants.js (CATEGORIA_TICKETS_ID ou categoriaId em MOTIVOS_TICKET).`);
   }
 
   const numero = proximoNumeroTicket();
@@ -158,6 +160,7 @@ async function encerrarTicket(canal, porId, motivoFechamento, resumo = null) {
  * INATIVIDADE: atendimento sem nenhuma mensagem por INATIVIDADE_TICKET_H é
  * encerrado; AVISO_INATIVIDADE_TICKET_H antes, o membro é avisado com menção.
  * O bot não lê o chat: a última mensagem vem do próprio canal (busca na API).
+ * Categorias com `semInatividade` (MOTIVOS_TICKET) ficam de fora.
  * O aviso do bot não conta como conversa; qualquer mensagem depois dele, sim.
  */
 let varrendoTickets = false;
@@ -168,6 +171,7 @@ async function varrerTicketsInativos() {
     const limite = INATIVIDADE_TICKET_H * 3600_000;
     const avisoEm = (INATIVIDADE_TICKET_H - AVISO_INATIVIDADE_TICKET_H) * 3600_000;
     for (const t of ticketsAbertos()) {
+      if (MOTIVOS_TICKET.find(m => m.id === t.motivo)?.semInatividade) continue;
       const canal = await bot().channels.fetch(t.canalId, { force: true, cache: false }).catch(() => null);
       if (!canal) continue;
       const ultima = canal.lastMessageId;

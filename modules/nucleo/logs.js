@@ -41,7 +41,8 @@ function camposPagamento(reg) {
              : reais(reg.valorFinal),
     Cupom:     reg.cupomCodigo,
     'Código de comissão': reg.codigoComissao && `${reg.codigoComissao} (<@${reg.staffId}>)`,
-    Carrinho:  `<#${reg.canalId}>`,
+    [reg.avulso ? 'Canal' : 'Carrinho']: `<#${reg.canalId}>`,
+    'Gerado por': reg.geradoPor && `<@${reg.geradoPor}>`,
     Pagamento: `\`${reg.id}\``,
   };
 }

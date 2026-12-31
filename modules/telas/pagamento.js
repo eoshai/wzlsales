@@ -6,7 +6,6 @@ const { Cores, EMOJIS, ICONE } = require('../../shared/theme');
 const TX = require('../../shared/textos');
 const {
   CARGO_SUPORTE_ID,
-  PIX_EXPIRACAO_SEG,
   POLL_INTERVAL_SEG,
   TEMPO_FECHAR_CANAL_SEG,
   TEMPO_FECHAR_CANAL_FALHA_SEG,
@@ -21,7 +20,7 @@ const {
 // PIX
 // ═══════════════════════════════════════════════════════════════════════════
 function telaPix(reg, cobranca) {
-  const minutos = Math.round(PIX_EXPIRACAO_SEG / 60);
+  const minutos = Math.round((reg.expiraEm - reg.criadoEm) / 60_000);
   const files   = [];
   const blocos  = [];
   if (cobranca.qr_code_b64) {
@@ -30,7 +29,7 @@ function telaPix(reg, cobranca) {
   }
   blocos.push(
     `**${TX.pix.campoCodigo}**\n\`\`\`${cobranca.pix_copia_cola}\`\`\``,
-    `**${TX.pix.campoProduto}:** ${reg.produto.nome}\n` +
+    (reg.avulso ? `**${TX.pixAvulso.campoCliente}:** <@${reg.userId}>\n**${TX.pixAvulso.campoDescricao}:** ` : `**${TX.pix.campoProduto}:** `) + `${reg.produto.nome}\n` +
     `**${TX.pix.campoValor}:** ${reais(reg.valorFinal)}\n` +
     `**${TX.pix.campoExpira}:** <t:${Math.floor(reg.expiraEm / 1000)}:R> (${minutos} min)`,
   );
@@ -42,7 +41,7 @@ function telaPix(reg, cobranca) {
     botoes: [linha(
       botao(ID.COPIAR + reg.id, TX.pix.botaoCopiar).setEmoji(EMOJIS.copiar),
       botao(ID.VERIFICAR + reg.id, TX.pix.botaoVerificar, ButtonStyle.Primary).setEmoji(EMOJIS.atualizar),
-      botaoCancelar(),
+      reg.avulso ? botaoCancelar(ID.CANCELAR_PIX + reg.id) : botaoCancelar(),
     )],
     rodape: TX.pix.rodape(reg.id, POLL_INTERVAL_SEG),
   }), { files });
@@ -51,7 +50,7 @@ function telaPix(reg, cobranca) {
 /** Lembrete no carrinho: o Pix está perto de expirar (menciona o cliente). */
 const lembretePix = reg => mensagemV2(cartao({
   titulo: TX.pix.lembreteTitulo,
-  blocos: [TX.pix.lembrete(reg.userId, Math.floor(reg.expiraEm / 1000))],
+  blocos: [(reg.avulso ? TX.pixAvulso : TX.pix).lembrete(reg.userId, Math.floor(reg.expiraEm / 1000))],
 }), { allowedMentions: { users: [reg.userId] } });
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -66,6 +65,11 @@ const ESTADOS = {
   recusado:     () => ({ titulo: TX.status.recusadoTitulo,     texto: TX.status.recusado(TEMPO_FECHAR_CANAL_FALHA_SEG) }),
   confirmado:   nomeProduto => ({ titulo: TX.status.confirmadoTitulo, texto: TX.status.confirmado(nomeProduto, TEMPO_FECHAR_CANAL_SEG) }),
   cancelado:    () => ({ titulo: null, texto: TX.status.cancelado, cor: Cores.erro }),
+  // Cobrança do /pix: o canal não fecha e não há entrega
+  identificadoAvulso: () => ({ titulo: TX.status.identificadoTitulo, texto: TX.pixAvulso.identificado }),
+  expiradoAvulso:     () => ({ titulo: TX.status.expiradoTitulo,     texto: TX.pixAvulso.expirado }),
+  recusadoAvulso:     () => ({ titulo: TX.status.recusadoTitulo,     texto: TX.pixAvulso.recusado }),
+  canceladoAvulso:    () => ({ titulo: null, texto: TX.pixAvulso.cancelado, cor: Cores.erro }),
 };
 
 /** Estado no formato novo (cartão). */
@@ -79,6 +83,13 @@ function estadoClassico(nome, ...args) {
   const e = ESTADOS[nome](...args);
   return { embeds: [embed(e.cor ?? Cores.loja, e.titulo, e.texto)], components: [], attachments: [] };
 }
+
+/** Sucesso do /pix: mensagem nova no canal, que notifica o cliente e quem gerou a cobrança. */
+const avulsoConfirmado = reg => mensagemV2(cartao({
+  titulo: TX.status.confirmadoTitulo,
+  blocos: [TX.pixAvulso.confirmado(reg.userId, reg.produto.nome, reais(reg.valorFinal))],
+  rodape: `ID: ${reg.id} • <@${reg.geradoPor}>`,
+}), { allowedMentions: { users: [...new Set([reg.userId, reg.geradoPor])] } });
 
 // ═══════════════════════════════════════════════════════════════════════════
 // AVISOS PRIVADOS (respostas só para quem clicou)
@@ -103,12 +114,12 @@ function aviso([tipo, texto, dica, ticket], { edicao = false } = {}) {
   });
 }
 
-/** Aviso do botão "Verificar agora" para cada status do pagamento. */
-function avisoVerificar(statusPagamento, opcoes) {
+/** Aviso do botão "Verificar agora" para cada status do pagamento (`avulso`: cobrança do /pix). */
+function avisoVerificar(statusPagamento, { avulso = false, ...opcoes } = {}) {
   const A = TX.avisos;
   if (statusPagamento === null) return aviso(A.verificando, opcoes);
   if (statusPagamento === 'pendente') return aviso(A.pendente(POLL_INTERVAL_SEG), opcoes);
-  return aviso(A[statusPagamento] ?? A.statusDesconhecido(statusPagamento), opcoes);
+  return aviso((avulso && A[`${statusPagamento}Avulso`]) || A[statusPagamento] || A.statusDesconhecido(statusPagamento), opcoes);
 }
 
 /**
@@ -133,6 +144,7 @@ module.exports = {
   lembretePix,
   estado,
   estadoClassico,
+  avulsoConfirmado,
   aviso,
   avisoVerificar,
   falhaEntrega,
